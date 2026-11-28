@@ -31,6 +31,9 @@ SQUAD_PANEL_KEYS = {
     "creador_id",
     "miembros",
     "racha",
+    "salvavidas_disponible",
+    "salvavidas_racha_recuperable",
+    "salvavidas_usado_este_mes",
 }
 
 MEMBER_PANEL_KEYS = {
@@ -458,3 +461,6 @@ def test_squad_detail_is_documented_in_openapi_schema(api_client):
     assert set(squad_props) >= SQUAD_PANEL_KEYS
     assert "codigo_invitacion" in squad_props
     assert "racha" in squad_props
+    assert "salvavidas_disponible" in squad_props
+    assert "salvavidas_racha_recuperable" in squad_props
+    assert "salvavidas_usado_este_mes" in squad_props

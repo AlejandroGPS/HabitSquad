@@ -114,10 +114,42 @@ class EscuadronDetalleSerializer(EscuadronConMiembrosSerializer):
         read_only=True,
     )
     racha = serializers.SerializerMethodField()
+    salvavidas_disponible = serializers.SerializerMethodField(
+        help_text=(
+            "true si el salvavidas se puede usar ahora. Detalle en docs/SALVAVIDAS.md."
+        ),
+    )
+    salvavidas_racha_recuperable = serializers.SerializerMethodField(
+        help_text="N que se restauraría; null si no hay rotura elegible.",
+    )
+    salvavidas_usado_este_mes = serializers.SerializerMethodField(
+        help_text=(
+            "true si el escuadrón ya usó el salvavidas en el mes natural actual."
+        ),
+    )
 
     class Meta(EscuadronConMiembrosSerializer.Meta):
-        fields = (*EscuadronConMiembrosSerializer.Meta.fields, "racha")
+        fields = (
+            *EscuadronConMiembrosSerializer.Meta.fields,
+            "racha",
+            "salvavidas_disponible",
+            "salvavidas_racha_recuperable",
+            "salvavidas_usado_este_mes",
+        )
         read_only_fields = fields
 
     def get_racha(self, obj) -> int:
         return self.context["resumen"].racha
+
+    def get_salvavidas_disponible(self, obj) -> bool:
+        # Stub hasta T108: sin persistencia de N ni cupo mensual.
+        return False
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_salvavidas_racha_recuperable(self, obj) -> int | None:
+        # Stub hasta T108.
+        return None
+
+    def get_salvavidas_usado_este_mes(self, obj) -> bool:
+        # Stub hasta T108.
+        return False

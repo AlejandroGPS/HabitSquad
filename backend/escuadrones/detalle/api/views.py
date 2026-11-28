@@ -14,7 +14,10 @@ from habitos.models import RegistroDiario
 
 from .serializers import EscuadronDetalleSerializer
 
-_CONTRATO = "Contrato: docs/HABITOS.md (panel del escuadrón)."
+_CONTRATO = (
+    "Contrato: docs/HABITOS.md (panel del escuadrón); "
+    "docs/SALVAVIDAS.md (campos salvavidas_*)."
+)
 
 
 class EscuadronDetailView(APIView):
@@ -48,7 +51,9 @@ class EscuadronDetailView(APIView):
             "los días cerrados consecutivos en que todos los miembros cumplieron; "
             "el día actual se incorpora al cambiar la fecha. «semana» da el estado "
             "de la prueba de cada miembro de lunes a domingo, o null si no hay "
-            f"prueba ese día. {_CONTRATO}"
+            "prueba ese día. Incluye «salvavidas_disponible», "
+            "«salvavidas_racha_recuperable» y «salvavidas_usado_este_mes». "
+            f"{_CONTRATO}"
         ),
         examples=[
             OpenApiExample(
@@ -61,6 +66,9 @@ class EscuadronDetailView(APIView):
                     "limite_miembros": 5,
                     "creador_id": 42,
                     "racha": 2,
+                    "salvavidas_disponible": False,
+                    "salvavidas_racha_recuperable": None,
+                    "salvavidas_usado_este_mes": False,
                     "miembros": [
                         {
                             "usuario_id": 42,
