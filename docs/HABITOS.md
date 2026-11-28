@@ -112,7 +112,7 @@ prueba de hoy y semana). El nickname y la foto siguen el mismo criterio que en
 | --- | --- |
 | Endpoint | `GET /api/escuadrones/{escuadron_id}/` (sin ruta nueva) |
 | Auth | JWT (`Authorization: Bearer <access>`) + pertenencia al escuadrón |
-| Escuadrón | `id`, `nombre`, `codigo_invitacion`, `es_publico`, `limite_miembros`, `creador_id`, `racha` |
+| Escuadrón | `id`, `nombre`, `codigo_invitacion`, `es_publico`, `limite_miembros`, `creador_id`, `racha`, `salvavidas_disponible`, `salvavidas_racha_recuperable`, `salvavidas_usado_este_mes` |
 | Miembro | `usuario_id`, `es_administrador`, `es_usuario`, `nickname`, `foto_url`, `habito`, `prueba_hoy`, `semana` |
 | Nickname | Nombre público del usuario (mismo campo que en perfil/registro) |
 | Foto | `foto_url`: URL firmada/temporal o `null` si no hay foto |
@@ -146,6 +146,9 @@ No lleva cuerpo.
   "limite_miembros": 5,
   "creador_id": 42,
   "racha": 2,
+  "salvavidas_disponible": false,
+  "salvavidas_racha_recuperable": null,
+  "salvavidas_usado_este_mes": false,
   "miembros": [
     {
       "usuario_id": 42,
@@ -203,6 +206,9 @@ No lleva cuerpo.
 | `codigo_invitacion` | string | Código único de 6 caracteres (`A–Z`, `0–9`) para invitar. |
 | `creador_id` | integer | ID del usuario que creó el escuadrón. |
 | `racha` | integer | Días seguidos en que todos los miembros elegibles cumplieron. |
+| `salvavidas_disponible` | boolean | `true` si el salvavidas se puede usar ahora. Detalle en [SALVAVIDAS.md](SALVAVIDAS.md). |
+| `salvavidas_racha_recuperable` | integer o `null` | N que se restauraría; `null` si no hay rotura elegible. |
+| `salvavidas_usado_este_mes` | boolean | `true` si el escuadrón ya usó el salvavidas en el mes natural actual. |
 | `miembros` | array | Lista de membresías del escuadrón. |
 
 | Campo (miembro) | Tipo | Descripción |
@@ -232,6 +238,7 @@ No lleva cuerpo.
 3. `semana` alimenta la vista «Esta semana» en el cliente; no implica endpoints extra.
 4. `codigo_invitacion` alimenta «Invita»; copiar el código es responsabilidad del frontend.
 5. En BD la foto es `foto_perfil_public_id` (ER); en esta respuesta solo se expone `foto_url` calculada.
+6. Los campos `salvavidas_*` y el `POST` de recuperación están en [SALVAVIDAS.md](SALVAVIDAS.md).
 
 ### Errores
 
