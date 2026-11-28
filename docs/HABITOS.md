@@ -120,7 +120,7 @@ prueba de hoy y semana). El nickname y la foto siguen el mismo criterio que en
 | Hábito | Objeto de hábito diario o `null` si el miembro aún no lo ha elegido |
 | Estado de hoy | `prueba_hoy`: `{ "id", "estado" }` con `estado` en `pendiente`, `cumplido`, `no_cumplido`; `null` = sin prueba hoy |
 | Semana | Lista de 7 días (lunes a domingo): `fecha` + `estado` o `null` si no hay registro ese día |
-| Racha | Entero: días seguidos en que todos los miembros elegibles cumplieron |
+| Racha | Entero: días seguidos en que todos los miembros elegibles cumplieron. Recuperación con salvavidas: [SALVAVIDAS.md](SALVAVIDAS.md) |
 | Invita | La API expone `codigo_invitacion`; copiar al portapapeles es cosa del cliente |
 | Errores | `401` sin JWT válido; `403` autenticado pero no miembro; `404` escuadrón inexistente |
 
