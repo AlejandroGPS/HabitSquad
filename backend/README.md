@@ -130,8 +130,8 @@ administración y sus pruebas. El modelo usa un ID `BigAutoField`, email único
 normalizado a minúsculas como identificador y el manejo de contraseña hasheada
 de Django. La migración inicial se creó después de configurar `AUTH_USER_MODEL`.
 También guarda la foto de perfil (`foto_perfil_public_id`), el correo pendiente
-de confirmación (`email_pendiente`) y la hora de aviso (`hora_aviso`, por
-defecto `20:00`).
+de confirmación (`email_pendiente`), la hora de aviso (`hora_aviso`, por
+defecto `20:00`) y el mensaje personalizado del recordatorio (`mensaje_aviso`).
 
 ## API de perfil
 
