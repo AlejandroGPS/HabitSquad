@@ -213,6 +213,20 @@ def test_squad_detail_panel_happy_path_includes_nicknames(
 
 
 @pytest.mark.django_db
+def test_squad_detail_refleja_estado_salvavidas(api_client, member, squad):
+    Escuadron.objects.filter(pk=squad.pk).update(
+        salvavidas_racha_recuperable=5,
+        salvavidas_fecha_rotura=timezone.localdate(),
+    )
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["salvavidas_disponible"] is True
+    assert response.data["salvavidas_racha_recuperable"] == 5
+    assert response.data["salvavidas_usado_este_mes"] is False
+
+
+@pytest.mark.django_db
 def test_squad_detail_foto_url_null_when_member_has_no_public_id(
     api_client, creator, member, squad
 ):

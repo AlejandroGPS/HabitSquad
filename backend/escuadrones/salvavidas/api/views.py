@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
@@ -5,22 +6,30 @@ from drf_spectacular.utils import (
     extend_schema,
 )
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
+
+from escuadrones.models import Escuadron
+from escuadrones.salvavidas.services import (
+    SalvavidasCupoAgotadoError,
+    SalvavidasNoMiembroError,
+    SalvavidasNoRecuperableError,
+    usar_salvavidas,
+)
 
 from .serializers import (
     ErrorDetalleSalvavidasSerializer,
     SalvavidasResponseSerializer,
 )
 
-_PENDIENTE = "Pendiente de implementar (T108)."
 _CONTRATO = "Contrato: docs/SALVAVIDAS.md."
 
 
 class SalvavidasView(APIView):
-    """Stub: usa el salvavidas de racha grupal (lógica en T108)."""
+    """Usa el salvavidas de racha grupal."""
 
     authentication_classes = (JWTAuthentication,)
     permission_classes = (IsAuthenticated,)
@@ -108,7 +117,27 @@ class SalvavidasView(APIView):
         ],
     )
     def post(self, request, escuadron_id):
+        escuadron = get_object_or_404(Escuadron, pk=escuadron_id)
+        try:
+            resultado = usar_salvavidas(escuadron, request.user)
+        except SalvavidasNoMiembroError as error:
+            raise PermissionDenied(str(error)) from error
+        except SalvavidasNoRecuperableError as error:
+            raise ValidationError({"detail": str(error)}) from error
+        except SalvavidasCupoAgotadoError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        payload = {
+            "racha": resultado.racha,
+            "salvavidas_disponible": resultado.estado.disponible,
+            "salvavidas_racha_recuperable": resultado.estado.racha_recuperable,
+            "salvavidas_usado_este_mes": resultado.estado.usado_este_mes,
+        }
+        serializer = SalvavidasResponseSerializer(payload)
         return Response(
-            {"detail": _PENDIENTE},
-            status=status.HTTP_501_NOT_IMPLEMENTED,
+            serializer.data,
+            status=status.HTTP_200_OK,
         )

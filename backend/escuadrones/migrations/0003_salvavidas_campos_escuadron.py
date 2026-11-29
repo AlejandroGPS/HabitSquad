@@ -4,30 +4,45 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('escuadrones', '0002_configuracion_escuadron'),
+        ("escuadrones", "0002_configuracion_escuadron"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='escuadron',
-            name='salvavidas_fecha_rotura',
-            field=models.DateField(blank=True, help_text='Día local (Europe/Madrid) en que la racha pasó de N a 0.', null=True),
+            model_name="escuadron",
+            name="salvavidas_fecha_rotura",
+            field=models.DateField(
+                blank=True,
+                help_text="Día local (Europe/Madrid) en que la racha pasó de N a 0.",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='escuadron',
-            name='salvavidas_racha_recuperable',
-            field=models.PositiveIntegerField(blank=True, help_text='N a restaurar tras una rotura; null si no hay ventana activa.', null=True),
+            model_name="escuadron",
+            name="salvavidas_racha_recuperable",
+            field=models.PositiveIntegerField(
+                blank=True,
+                help_text="N a restaurar tras una rotura; null si no hay ventana activa.",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='escuadron',
-            name='salvavidas_racha_restaurada',
-            field=models.PositiveIntegerField(blank=True, help_text='N mostrado en el panel tras un uso exitoso del salvavidas.', null=True),
+            model_name="escuadron",
+            name="salvavidas_racha_restaurada",
+            field=models.PositiveIntegerField(
+                blank=True,
+                help_text="N mostrado en el panel tras un uso exitoso del salvavidas.",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='escuadron',
-            name='salvavidas_usado_en',
-            field=models.DateField(blank=True, help_text='Fecha del último uso; un uso por mes natural Europe/Madrid.', null=True),
+            model_name="escuadron",
+            name="salvavidas_usado_en",
+            field=models.DateField(
+                blank=True,
+                help_text="Fecha del último uso; un uso por mes natural Europe/Madrid.",
+                null=True,
+            ),
         ),
     ]
