@@ -2,9 +2,9 @@
 
 Contrato acordado para consultar y actualizar el perfil del usuario
 autenticado: foto de perfil, nickname, cambio de correo (con verificación),
-cambio de contraseña y hora del aviso de falta de prueba del día. La
-implementación y la documentación OpenAPI (`/api/docs/`) deben respetar este
-documento.
+cambio de contraseña, hora del aviso de falta de prueba del día y mensaje
+personalizado de ese recordatorio. La implementación y la documentación
+OpenAPI (`/api/docs/`) deben respetar este documento.
 
 Reutiliza el patrón de foto de [PRUEBA_FOTO.md](PRUEBA_FOTO.md), las reglas de
 nickname y contraseña de [REGISTRO.md](REGISTRO.md), el flujo de verificación
@@ -13,27 +13,28 @@ sesión JWT de [AUTENTICACION_JWT.md](AUTENTICACION_JWT.md).
 
 ## Decisiones de diseño
 
-| Tema                         | Acuerdo                                                                                                                                   |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Prefijo                      | `/api/perfil/`                                                                                                                            |
-| Auth                         | JWT (`Authorization: Bearer <access>`) en endpoints protegidos → `401` si falta o no es válido                                            |
-| Confirmación de correo nuevo | Pública (sin JWT), con `uid` + `token` como en la verificación de email del registro                                                      |
-| Consulta                     | `GET /api/perfil/`                                                                                                                        |
-| Respuesta GET                | `id`, `email`, `nickname`, `foto_url` (URL firmada/temporal o `null`), `email_pendiente` (`null` si no hay cambio en curso), `hora_aviso` |
-| Foto                         | `POST /api/perfil/foto/` multipart, campo `foto`, MIME `image/jpeg`, `image/png` o `image/webp`; máximo 5 MB                              |
-| Foto OK                      | `200` al crear o reemplazar, cuerpo con al menos `foto_url` firmada/temporal                                                              |
-| Almacenamiento foto          | Cloudinary (misma idea que la prueba diaria), en BD solo la referencia                                                                    |
-| Actualización parcial        | `PATCH /api/perfil/` con uno o ambos de: `nickname`, `hora_aviso`                                                                         |
-| Nickname                     | Tras `strip` no vacío; único ignorando mayúsculas/minúsculas; si está en uso → `400` y se conserva el actual                              |
-| Hora aviso                   | Formato `HH:MM` (24 h); por defecto `20:00` si el usuario no la ha cambiado; inválida → `400` y se conserva la anterior                   |
-| Solicitar correo nuevo       | `POST /api/perfil/email/` body `{ "email": "..." }`; normalización strip + minúsculas                                                     |
-| Correo ocupado               | `400`; se conserva el correo de login actual                                                                                              |
-| Correo libre                 | Se guarda como pendiente, se envía enlace a la nueva dirección; el login sigue con el correo actual hasta confirmar                       |
-| Confirmar correo             | `POST /api/perfil/email/confirm/` body `{ "uid", "token" }`; solo entonces el nuevo email sustituye al actual                             |
-| Contraseña                   | `POST /api/perfil/password/` body `password_actual`, `password`, `password_confirm`                                                       |
-| Reglas contraseña            | Nueva no vacía; `password` === `password_confirm`; mismas reglas que `validate_password` en el registro; no se hace `trim`                |
-| Tras cambiar contraseña      | Solo vale la nueva; la anterior deja de autenticar                                                                                        |
-| Errores habituales           | `400` validación / conflicto de nickname o email; `401` sin JWT en rutas protegidas                                                       |
+| Tema                         | Acuerdo                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prefijo                      | `/api/perfil/`                                                                                                                                                                                                                                                                                                      |
+| Auth                         | JWT (`Authorization: Bearer <access>`) en endpoints protegidos → `401` si falta o no es válido                                                                                                                                                                                                                      |
+| Confirmación de correo nuevo | Pública (sin JWT), con `uid` + `token` como en la verificación de email del registro                                                                                                                                                                                                                                |
+| Consulta                     | `GET /api/perfil/`                                                                                                                                                                                                                                                                                                  |
+| Respuesta GET                | `id`, `email`, `nickname`, `foto_url` (URL firmada/temporal o `null`), `email_pendiente` (`null` si no hay cambio en curso), `hora_aviso`, `mensaje_aviso`                                                                                                                                                          |
+| Foto                         | `POST /api/perfil/foto/` multipart, campo `foto`, MIME `image/jpeg`, `image/png` o `image/webp`; máximo 5 MB                                                                                                                                                                                                        |
+| Foto OK                      | `200` al crear o reemplazar, cuerpo con al menos `foto_url` firmada/temporal                                                                                                                                                                                                                                        |
+| Almacenamiento foto          | Cloudinary (misma idea que la prueba diaria), en BD solo la referencia                                                                                                                                                                                                                                              |
+| Actualización parcial        | `PATCH /api/perfil/` con uno o más de: `nickname`, `hora_aviso`, `mensaje_aviso`                                                                                                                                                                                                                                    |
+| Nickname                     | Tras `strip` no vacío; único ignorando mayúsculas/minúsculas; si está en uso → `400` y se conserva el actual                                                                                                                                                                                                        |
+| Hora aviso                   | Formato `HH:MM` (24 h); por defecto `20:00` si el usuario no la ha cambiado; inválida → `400` y se conserva la anterior                                                                                                                                                                                             |
+| Mensaje aviso                | Texto del recordatorio Web Push; tras `strip`, máximo 150 caracteres; vacío o solo espacios → sin personalizar (`null`); si supera 150 → `400` y se conserva el actual. Default de envío (si `null`): 'Todavía no has subido la prueba de hoy.' Solo aplica a las alertas de ese usuario ([ALERTAS.md](ALERTAS.md)) |
+| Solicitar correo nuevo       | `POST /api/perfil/email/` body `{ "email": "..." }`; normalización strip + minúsculas                                                                                                                                                                                                                               |
+| Correo ocupado               | `400`; se conserva el correo de login actual                                                                                                                                                                                                                                                                        |
+| Correo libre                 | Se guarda como pendiente, se envía enlace a la nueva dirección; el login sigue con el correo actual hasta confirmar                                                                                                                                                                                                 |
+| Confirmar correo             | `POST /api/perfil/email/confirm/` body `{ "uid", "token" }`; solo entonces el nuevo email sustituye al actual                                                                                                                                                                                                       |
+| Contraseña                   | `POST /api/perfil/password/` body `password_actual`, `password`, `password_confirm`                                                                                                                                                                                                                                 |
+| Reglas contraseña            | Nueva no vacía; `password` === `password_confirm`; mismas reglas que `validate_password` en el registro; no se hace `trim`                                                                                                                                                                                          |
+| Tras cambiar contraseña      | Solo vale la nueva; la anterior deja de autenticar                                                                                                                                                                                                                                                                  |
+| Errores habituales           | `400` validación / conflicto de nickname o email; `401` sin JWT en rutas protegidas                                                                                                                                                                                                                                 |
 
 ## Consultar el perfil
 
@@ -407,7 +408,7 @@ tratarla como enlace permanente ni cachearla a largo plazo.
 - Hasta confirmar el correo nuevo, el login y el resto de la API siguen
 asociados al email anterior.
 - El enlace de confirmación de correo nuevo se construye con
-  `PROFILE_EMAIL_CHANGE_FRONTEND_URL` (por defecto
-  `http://localhost:5173/perfil/confirmar-email`; en Docker Compose
-  `https://<SITE_ADDRESS>/perfil/confirmar-email`).
+`PROFILE_EMAIL_CHANGE_FRONTEND_URL` (por defecto
+`http://localhost:5173/perfil/confirmar-email`; en Docker Compose
+`https://<SITE_ADDRESS>/perfil/confirmar-email`).
 - La especificación OpenAPI está en `/api/schema/` y la UI en `/api/docs/`.
