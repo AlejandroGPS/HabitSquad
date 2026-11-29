@@ -105,6 +105,56 @@ def test_patch_perfil_rejects_empty_body(auth_client):
 
 
 @pytest.mark.django_db
+def test_patch_perfil_updates_mensaje_aviso(auth_client, user):
+    response = auth_client.patch(
+        reverse("perfil:detalle"),
+        {"mensaje_aviso": "  ¡Ánimo, sube la prueba!  "},
+        format="json",
+    )
+
+    user.refresh_from_db()
+    assert response.status_code == 200
+    assert response.data["mensaje_aviso"] == "¡Ánimo, sube la prueba!"
+    assert user.mensaje_aviso == "¡Ánimo, sube la prueba!"
+
+
+@pytest.mark.django_db
+def test_patch_perfil_limpia_mensaje_aviso_con_espacios(auth_client, user):
+    user.mensaje_aviso = "Texto previo"
+    user.save(update_fields=["mensaje_aviso"])
+
+    response = auth_client.patch(
+        reverse("perfil:detalle"),
+        {"mensaje_aviso": "   "},
+        format="json",
+    )
+
+    user.refresh_from_db()
+    assert response.status_code == 200
+    assert response.data["mensaje_aviso"] is None
+    assert user.mensaje_aviso is None
+
+
+@pytest.mark.django_db
+def test_patch_perfil_rejects_mensaje_aviso_demasiado_largo(auth_client, user):
+    user.mensaje_aviso = "Texto corto"
+    user.save(update_fields=["mensaje_aviso"])
+
+    response = auth_client.patch(
+        reverse("perfil:detalle"),
+        {"mensaje_aviso": "x" * 151},
+        format="json",
+    )
+
+    user.refresh_from_db()
+    assert response.status_code == 400
+    assert response.data["mensaje_aviso"] == [
+        "El mensaje de aviso admite como máximo 150 caracteres."
+    ]
+    assert user.mensaje_aviso == "Texto corto"
+
+
+@pytest.mark.django_db
 def test_patch_perfil_rejects_blank_nickname(auth_client, user):
     response = auth_client.patch(
         reverse("perfil:detalle"),

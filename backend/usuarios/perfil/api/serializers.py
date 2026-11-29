@@ -126,7 +126,7 @@ class PerfilUsuarioUpdateSerializer(serializers.Serializer):
         if "hora_aviso" in self.validated_data:
             user.hora_aviso = self.validated_data["hora_aviso"]
             update_fields.append("hora_aviso")
-        if "mensaje_aviso" in self.validated_data and hasattr(user, "mensaje_aviso"):
+        if "mensaje_aviso" in self.validated_data:
             user.mensaje_aviso = self.validated_data["mensaje_aviso"]
             update_fields.append("mensaje_aviso")
 
