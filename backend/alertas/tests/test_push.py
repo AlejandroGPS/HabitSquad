@@ -200,6 +200,68 @@ def test_enviar_aviso_no_usa_mensaje_de_otro_usuario(user, habito, suscripcion):
 @override_settings(
     VAPID_PUBLIC_KEY="publica",
     VAPID_PRIVATE_KEY="privada",
+    VAPID_ADMIN_EMAIL="ops@habitsquad.local",
+)
+@pytest.mark.django_db
+def test_enviar_aviso_usa_default_si_mensaje_aviso_es_null(user, habito, suscripcion):
+    user.mensaje_aviso = None
+    user.save(update_fields=["mensaje_aviso"])
+    sender = MagicMock()
+
+    enviados = enviar_aviso_a_usuario(
+        user,
+        ahora=_ahora_a_las(20, 0),
+        webpush_fn=sender,
+    )
+
+    assert enviados == 1
+    payload = json.loads(sender.call_args.kwargs["data"])
+    assert payload == {
+        "title": "HabitSquad",
+        "body": "Todavía no has subido la prueba de hoy.",
+    }
+
+
+@pytest.mark.django_db
+def test_mensaje_aviso_no_cambia_elegibilidad_sin_prueba(user, habito, suscripcion):
+    user.mensaje_aviso = "Texto personalizado"
+    user.save(update_fields=["mensaje_aviso"])
+
+    assert usuario_debe_recibir_aviso(user, ahora=_ahora_a_las(20, 0)) is True
+    assert usuario_debe_recibir_aviso(user, ahora=_ahora_a_las(19, 59)) is False
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY="publica",
+    VAPID_PRIVATE_KEY="privada",
+    VAPID_ADMIN_EMAIL="ops@habitsquad.local",
+)
+@pytest.mark.django_db
+def test_mensaje_aviso_no_omite_bloqueo_si_ya_hay_prueba(user, habito, suscripcion):
+    user.mensaje_aviso = "Texto personalizado"
+    user.save(update_fields=["mensaje_aviso"])
+    RegistroDiario.objects.create(
+        habito=habito,
+        cloudinary_public_id="foto/hoy",
+        fecha=timezone.localdate(_ahora_a_las(20, 0)),
+        estado=RegistroDiario.Estado.PENDIENTE,
+    )
+    sender = MagicMock()
+
+    enviados = enviar_aviso_a_usuario(
+        user,
+        ahora=_ahora_a_las(20, 0),
+        webpush_fn=sender,
+    )
+
+    assert enviados == 0
+    sender.assert_not_called()
+    assert usuario_debe_recibir_aviso(user, ahora=_ahora_a_las(20, 0)) is False
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY="publica",
+    VAPID_PRIVATE_KEY="privada",
     VAPID_ADMIN_EMAIL="https://habitsquad.example/contact",
 )
 @pytest.mark.django_db
