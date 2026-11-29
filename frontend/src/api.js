@@ -158,6 +158,12 @@ export async function getSquad(squadId) {
   return readJson(response)
 }
 
+export async function usarSalvavidas(squadId) {
+  const response = await authFetch(`/api/escuadrones/${squadId}/salvavidas/`, { method: 'POST' })
+  if (!response.ok) throw new ApiError(response.status, await readJson(response))
+  return readJson(response)
+}
+
 export async function getSquadConfiguration(squadId) {
   const response = await authFetch(`/api/escuadrones/${squadId}/configuracion/`)
   if (!response.ok) throw new ApiError(response.status, await readJson(response))

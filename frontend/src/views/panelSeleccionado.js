@@ -1,6 +1,7 @@
 import { ApiError, getDailyHabit, getSquad, logout } from '../api.js'
 import { APP_NAV, appLayout } from '../components/appLayout.js'
 import { accountMenu } from '../components/accountMenu.js'
+import { pillLink } from '../components/buttons.js'
 import { element } from '../components/dom.js'
 import {
   cierreCard,
@@ -129,7 +130,8 @@ export function panelSeleccionadoScreen({
       }))
       const racha = squad.racha ?? 0
       const habitoPropio = habitText(ownHabit)
-      const visible = JSON.stringify([squad.nombre, squad.codigo_invitacion, squad.limite_miembros, racha, habitoPropio, miembros])
+      const mostrarSalvavidas = racha === 0 && typeof squad.salvavidas_disponible === 'boolean'
+      const visible = JSON.stringify([squad.nombre, squad.codigo_invitacion, squad.limite_miembros, racha, mostrarSalvavidas, habitoPropio, miembros])
       if (enVivo && visible === pintado) return
       pintado = visible
       const momento = ahora()
@@ -137,8 +139,12 @@ export function panelSeleccionadoScreen({
       const propio = squad.miembros.find(({ es_usuario }) => es_usuario)
       mostrarIdentidad(propio && { nickname: propio.nickname, foto_url: propio.foto_url })
       const pruebaPropia = miembros.find(({ esUsuario }) => esUsuario)?.pruebaId
+      const tarjetaRacha = rachaCard({ racha })
+      if (mostrarSalvavidas) {
+        tarjetaRacha.append(pillLink({ href: `/escuadrones/racha?id=${id}`, variant: 'onColor' }, 'Racha apagada'))
+      }
       const tarjetas = [
-        rachaCard({ racha }),
+        tarjetaRacha,
         hoyCard({ miembros }),
         cierreCard({ ahora: momento }),
         semanaCard({ miembros, ahora: momento }),

@@ -20,6 +20,7 @@ import { crearEscuadronScreen } from './views/crearEscuadron.js'
 import { configuracionEscuadronScreen } from './views/configuracionEscuadron.js'
 import { buscarEscuadronesScreen } from './views/buscarEscuadrones.js'
 import { habitoDiarioScreen } from './views/habitoDiario.js'
+import { rachaApagadaScreen } from './views/rachaApagada.js'
 import { panelSeleccionadoScreen } from './views/panelSeleccionado.js'
 import { presentacionScreen } from './views/presentacion.js'
 import { pruebaDiaScreen } from './views/pruebaDia.js'
@@ -214,6 +215,12 @@ export const routes = [
     title: 'Validar prueba',
     private: true,
     view: () => votarPruebaScreen(),
+  },
+  {
+    path: '/escuadrones/racha',
+    title: 'Salvavidas de racha',
+    private: true,
+    view: () => rachaApagadaScreen(),
   },
   {
     path: '/escuadrones/panel',
