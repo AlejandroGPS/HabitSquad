@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -86,6 +86,37 @@ def test_estado_salvavidas_fuera_de_ventana_oculta_racha_recuperable(escuadron):
 
 
 @pytest.mark.django_db
+def test_estado_salvavidas_dia_distinto_fuera_de_ventana(escuadron):
+    hoy = timezone.localdate()
+    escuadron.salvavidas_racha_recuperable = 4
+    escuadron.salvavidas_fecha_rotura = hoy - timedelta(days=1)
+    escuadron.save(
+        update_fields=["salvavidas_racha_recuperable", "salvavidas_fecha_rotura"]
+    )
+
+    estado = estado_salvavidas(escuadron)
+
+    assert estado.disponible is False
+    assert estado.racha_recuperable is None
+
+
+@pytest.mark.django_db
+def test_estado_salvavidas_acepta_datetime_naive(escuadron):
+    hoy = timezone.localdate()
+    escuadron.salvavidas_racha_recuperable = 2
+    escuadron.salvavidas_fecha_rotura = hoy
+    escuadron.save(
+        update_fields=["salvavidas_racha_recuperable", "salvavidas_fecha_rotura"]
+    )
+    ahora_naive = datetime.combine(hoy, time(12, 0))
+
+    estado = estado_salvavidas(escuadron, ahora=ahora_naive)
+
+    assert estado.disponible is True
+    assert estado.racha_recuperable == 2
+
+
+@pytest.mark.django_db
 def test_estado_salvavidas_marca_usado_este_mes(escuadron):
     hoy = timezone.localdate()
     escuadron.salvavidas_racha_recuperable = 3
@@ -163,6 +194,41 @@ def test_racha_panel_usa_racha_restaurada_si_calculada_es_menor(escuadron):
     assert racha_panel(escuadron, racha_calculada=2) == 5
     assert racha_panel(escuadron, racha_calculada=5) == 5
     assert racha_panel(escuadron, racha_calculada=7) == 7
+
+
+@pytest.mark.django_db
+def test_racha_panel_sin_restaurada_devuelve_calculada(escuadron):
+    assert escuadron.salvavidas_racha_restaurada is None
+    assert racha_panel(escuadron, racha_calculada=3) == 3
+
+
+@pytest.mark.django_db
+def test_registrar_rotura_no_aplica_si_racha_antes_no_positiva(escuadron):
+    registrada = registrar_rotura_si_aplica(
+        escuadron,
+        racha_antes=0,
+        racha_despues=0,
+        hoy=date.today(),
+    )
+
+    assert registrada is False
+
+
+@pytest.mark.django_db
+def test_usar_salvavidas_falla_fuera_de_ventana(escuadron, miembro):
+    hoy = timezone.localdate()
+    escuadron.salvavidas_racha_recuperable = 4
+    escuadron.salvavidas_fecha_rotura = hoy
+    escuadron.save(
+        update_fields=["salvavidas_racha_recuperable", "salvavidas_fecha_rotura"]
+    )
+    fuera = timezone.make_aware(
+        datetime.combine(hoy, time(23, 59)),
+        timezone.get_current_timezone(),
+    )
+
+    with pytest.raises(SalvavidasNoRecuperableError, match="No hay una racha"):
+        usar_salvavidas(escuadron, miembro, ahora=fuera)
 
 
 @pytest.mark.django_db

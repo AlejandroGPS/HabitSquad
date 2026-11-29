@@ -1,3 +1,6 @@
+from datetime import datetime, time, timedelta
+from unittest.mock import patch
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -137,6 +140,7 @@ def test_usar_salvavidas_devuelve_409_si_ya_usado_este_mes(auth_client, escuadro
         salvavidas_racha_recuperable=4,
         salvavidas_fecha_rotura=hoy,
         salvavidas_usado_en=hoy,
+        salvavidas_racha_restaurada=4,
     )
 
     response = auth_client.post(
@@ -145,3 +149,59 @@ def test_usar_salvavidas_devuelve_409_si_ya_usado_este_mes(auth_client, escuadro
 
     assert response.status_code == 409
     assert response.data["detail"] == "Este escuadrón ya usó el salvavidas este mes."
+    escuadron.refresh_from_db()
+    assert escuadron.salvavidas_racha_restaurada == 4
+    assert escuadron.salvavidas_usado_en == hoy
+    assert escuadron.salvavidas_racha_recuperable == 4
+
+
+@pytest.mark.django_db
+def test_usar_salvavidas_devuelve_400_fuera_de_ventana_dia_distinto(
+    auth_client, escuadron
+):
+    Escuadron.objects.filter(pk=escuadron.pk).update(
+        salvavidas_racha_recuperable=5,
+        salvavidas_fecha_rotura=timezone.localdate() - timedelta(days=1),
+    )
+
+    response = auth_client.post(
+        reverse("escuadrones:usar-salvavidas", kwargs={"escuadron_id": escuadron.pk})
+    )
+
+    assert response.status_code == 400
+    assert (
+        response.data["detail"]
+        == "No hay una racha recuperable en la ventana del salvavidas."
+    )
+    escuadron.refresh_from_db()
+    assert escuadron.salvavidas_racha_restaurada is None
+    assert escuadron.salvavidas_usado_en is None
+
+
+@pytest.mark.django_db
+def test_usar_salvavidas_devuelve_400_despues_de_2359(auth_client, escuadron):
+    hoy = timezone.localdate()
+    Escuadron.objects.filter(pk=escuadron.pk).update(
+        salvavidas_racha_recuperable=5,
+        salvavidas_fecha_rotura=hoy,
+    )
+    al_cierre = timezone.make_aware(
+        datetime.combine(hoy, time(23, 59)),
+        timezone.get_current_timezone(),
+    )
+
+    with patch(
+        "escuadrones.salvavidas.services.salvavidas.timezone.localtime",
+        return_value=al_cierre,
+    ):
+        response = auth_client.post(
+            reverse(
+                "escuadrones:usar-salvavidas", kwargs={"escuadron_id": escuadron.pk}
+            )
+        )
+
+    assert response.status_code == 400
+    assert (
+        response.data["detail"]
+        == "No hay una racha recuperable en la ventana del salvavidas."
+    )
