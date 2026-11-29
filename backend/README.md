@@ -138,7 +138,7 @@ defecto `20:00`).
 Los endpoints autenticados bajo `/api/perfil/` permiten consultar y actualizar
 el perfil del usuario:
 
-- `GET /api/perfil/` y `PATCH /api/perfil/` (nickname y/o `hora_aviso`)
+- `GET /api/perfil/` y `PATCH /api/perfil/` (nickname, `hora_aviso` y/o `mensaje_aviso`)
 - `POST /api/perfil/foto/` (multipart, campo `foto`)
 - `POST /api/perfil/email/` y `POST /api/perfil/email/confirm/`
 - `POST /api/perfil/password/`
