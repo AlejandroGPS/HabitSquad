@@ -101,7 +101,7 @@ def test_patch_perfil_rejects_empty_body(auth_client):
     response = auth_client.patch(reverse("perfil:detalle"), {}, format="json")
 
     assert response.status_code == 400
-    assert "nickname y/o hora_aviso" in str(response.data).lower()
+    assert "nickname, hora_aviso y/o mensaje_aviso" in str(response.data).lower()
 
 
 @pytest.mark.django_db

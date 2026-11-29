@@ -26,6 +26,7 @@ def test_get_perfil_returns_public_fields_with_defaults(auth_client, user):
         "foto_url": None,
         "email_pendiente": None,
         "hora_aviso": "20:00",
+        "mensaje_aviso": None,
     }
 
 

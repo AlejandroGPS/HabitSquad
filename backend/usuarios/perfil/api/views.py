@@ -51,8 +51,8 @@ class PerfilDetailView(APIView):
             ),
         },
         description=(
-            "Devuelve id, email, nickname, foto_url, email_pendiente y "
-            f"hora_aviso del usuario autenticado. {_CONTRATO}"
+            "Devuelve id, email, nickname, foto_url, email_pendiente, "
+            f"hora_aviso y mensaje_aviso del usuario autenticado. {_CONTRATO}"
         ),
         examples=[
             OpenApiExample(
@@ -67,6 +67,7 @@ class PerfilDetailView(APIView):
                     ),
                     "email_pendiente": None,
                     "hora_aviso": "20:00",
+                    "mensaje_aviso": None,
                 },
                 response_only=True,
                 status_codes=["200"],
@@ -79,7 +80,7 @@ class PerfilDetailView(APIView):
     @extend_schema(
         operation_id="actualizarPerfil",
         tags=["Perfil"],
-        summary="Actualizar nickname y/o hora de aviso",
+        summary="Actualizar nickname, hora y/o mensaje de aviso",
         request=PerfilUsuarioUpdateSerializer,
         responses={
             200: OpenApiResponse(
@@ -89,7 +90,8 @@ class PerfilDetailView(APIView):
             400: OpenApiResponse(
                 response=ErrorValidacionPerfilSerializer,
                 description=(
-                    "Ningún campo; nickname vacío o en uso; hora_aviso inválida."
+                    "Ningún campo; nickname vacío o en uso; hora_aviso "
+                    "inválida; mensaje_aviso con más de 150 caracteres."
                 ),
             ),
             401: OpenApiResponse(
@@ -98,9 +100,10 @@ class PerfilDetailView(APIView):
             ),
         },
         description=(
-            "Actualización parcial: nickname y/o hora_aviso. Si el nickname "
-            "está en uso o la hora no es HH:MM, responde 400 y conserva los "
-            f"valores actuales. {_CONTRATO}"
+            "Actualización parcial: nickname, hora_aviso y/o mensaje_aviso. "
+            "Si el nickname está en uso, la hora no es HH:MM o el mensaje "
+            "supera 150 caracteres, responde 400 y conserva los valores "
+            f"actuales. {_CONTRATO}"
         ),
         examples=[
             OpenApiExample(
@@ -112,6 +115,16 @@ class PerfilDetailView(APIView):
             OpenApiExample(
                 "Hora inválida",
                 value={"hora_aviso": ["Indica la hora en formato HH:MM."]},
+                response_only=True,
+                status_codes=["400"],
+            ),
+            OpenApiExample(
+                "Mensaje demasiado largo",
+                value={
+                    "mensaje_aviso": [
+                        "El mensaje de aviso admite como máximo 150 caracteres."
+                    ]
+                },
                 response_only=True,
                 status_codes=["400"],
             ),
