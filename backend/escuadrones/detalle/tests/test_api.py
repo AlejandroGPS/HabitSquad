@@ -227,6 +227,30 @@ def test_squad_detail_refleja_estado_salvavidas(api_client, member, squad):
 
 
 @pytest.mark.django_db
+def test_squad_detail_muestra_racha_restaurada_si_supera_la_calculada(
+    api_client, member, squad
+):
+    Escuadron.objects.filter(pk=squad.pk).update(salvavidas_racha_restaurada=4)
+
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["racha"] == 4
+
+
+@pytest.mark.django_db
+def test_squad_detail_marca_salvavidas_usado_este_mes(api_client, member, squad):
+    Escuadron.objects.filter(pk=squad.pk).update(
+        salvavidas_usado_en=timezone.localdate()
+    )
+
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["salvavidas_usado_este_mes"] is True
+
+
+@pytest.mark.django_db
 def test_squad_detail_foto_url_null_when_member_has_no_public_id(
     api_client, creator, member, squad
 ):
