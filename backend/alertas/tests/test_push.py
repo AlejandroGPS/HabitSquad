@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, time
 from unittest.mock import MagicMock
 
@@ -138,7 +139,62 @@ def test_enviar_aviso_llama_webpush(user, habito, suscripcion):
     assert kwargs["vapid_claims"] == {"sub": "mailto:ops@habitsquad.local"}
     # WNS rechaza TTL=0: el recordatorio necesita una caducidad positiva.
     assert kwargs["ttl"] == 300
-    assert "Todavía no has subido" in kwargs["data"]
+    payload = json.loads(kwargs["data"])
+    assert payload == {
+        "title": "HabitSquad",
+        "body": "Todavía no has subido la prueba de hoy.",
+    }
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY="publica",
+    VAPID_PRIVATE_KEY="privada",
+    VAPID_ADMIN_EMAIL="ops@habitsquad.local",
+)
+@pytest.mark.django_db
+def test_enviar_aviso_usa_mensaje_aviso_personalizado(user, habito, suscripcion):
+    user.mensaje_aviso = "¡Ánimo, sube la prueba de hoy!"
+    user.save(update_fields=["mensaje_aviso"])
+    sender = MagicMock()
+
+    enviados = enviar_aviso_a_usuario(
+        user,
+        ahora=_ahora_a_las(20, 0),
+        webpush_fn=sender,
+    )
+
+    assert enviados == 1
+    payload = json.loads(sender.call_args.kwargs["data"])
+    assert payload == {
+        "title": "HabitSquad",
+        "body": "¡Ánimo, sube la prueba de hoy!",
+    }
+
+
+@override_settings(
+    VAPID_PUBLIC_KEY="publica",
+    VAPID_PRIVATE_KEY="privada",
+    VAPID_ADMIN_EMAIL="ops@habitsquad.local",
+)
+@pytest.mark.django_db
+def test_enviar_aviso_no_usa_mensaje_de_otro_usuario(user, habito, suscripcion):
+    CustomUser.objects.create_user(
+        email="otro-aviso@example.com",
+        password="S0mething!Secure-497",
+        nickname="OtroAviso",
+        mensaje_aviso="Mensaje de otro",
+    )
+    sender = MagicMock()
+
+    enviar_aviso_a_usuario(
+        user,
+        ahora=_ahora_a_las(20, 0),
+        webpush_fn=sender,
+    )
+
+    payload = json.loads(sender.call_args.kwargs["data"])
+    assert payload["body"] == "Todavía no has subido la prueba de hoy."
+    assert "Mensaje de otro" not in payload["body"]
 
 
 @override_settings(

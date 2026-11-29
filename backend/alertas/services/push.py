@@ -17,17 +17,27 @@ logger = logging.getLogger(__name__)
 # WNS rechaza el TTL=0 predeterminado de pywebpush. Cinco minutos permiten
 # entregar el recordatorio sin conservar un aviso obsoleto durante horas.
 _TTL_AVISO_SEGUNDOS = 300
-
-# Contenido fijo de la notificación; el contrato solo fija cuándo se envía.
-_PAYLOAD = json.dumps(
-    {
-        "title": "HabitSquad",
-        "body": "Todavía no has subido la prueba de hoy.",
-    },
-    ensure_ascii=False,
-)
+_TITULO_AVISO = "HabitSquad"
+_CUERPO_AVISO_DEFAULT = "Todavía no has subido la prueba de hoy."
 
 WebPushSender = Callable[..., Any]
+
+
+def _cuerpo_aviso(usuario) -> str:
+    """Body del push: mensaje personalizado del usuario o el predeterminado"""
+    if usuario.mensaje_aviso:
+        return usuario.mensaje_aviso
+    return _CUERPO_AVISO_DEFAULT
+
+
+def _payload_aviso(usuario) -> str:
+    return json.dumps(
+        {
+            "title": _TITULO_AVISO,
+            "body": _cuerpo_aviso(usuario),
+        },
+        ensure_ascii=False,
+    )
 
 
 def _vapid_listo() -> tuple[str, dict[str, str]] | None:
@@ -47,6 +57,7 @@ def _vapid_listo() -> tuple[str, dict[str, str]] | None:
 def _enviar_a_suscripcion(
     suscripcion: SuscripcionPush,
     *,
+    payload: str,
     vapid_private_key: str,
     vapid_claims: dict[str, str],
     webpush_fn: WebPushSender,
@@ -60,7 +71,7 @@ def _enviar_a_suscripcion(
                     "auth": suscripcion.auth,
                 },
             },
-            data=_PAYLOAD,
+            data=payload,
             vapid_private_key=vapid_private_key,
             vapid_claims=vapid_claims,
             ttl=_TTL_AVISO_SEGUNDOS,
@@ -93,11 +104,13 @@ def enviar_aviso_a_usuario(
     if vapid is None:
         return 0
     private_key, claims = vapid
+    payload = _payload_aviso(usuario)
 
     enviados = 0
     for suscripcion in SuscripcionPush.objects.filter(usuario=usuario):
         if _enviar_a_suscripcion(
             suscripcion,
+            payload=payload,
             vapid_private_key=private_key,
             vapid_claims=claims,
             webpush_fn=webpush_fn,
