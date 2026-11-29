@@ -34,7 +34,7 @@ sesión JWT de [AUTENTICACION_JWT.md](AUTENTICACION_JWT.md).
 | Contraseña                   | `POST /api/perfil/password/` body `password_actual`, `password`, `password_confirm`                                                                                                                                                                                                                                 |
 | Reglas contraseña            | Nueva no vacía; `password` === `password_confirm`; mismas reglas que `validate_password` en el registro; no se hace `trim`                                                                                                                                                                                          |
 | Tras cambiar contraseña      | Solo vale la nueva; la anterior deja de autenticar                                                                                                                                                                                                                                                                  |
-| Errores habituales           | `400` validación / conflicto de nickname o email; `401` sin JWT en rutas protegidas                                                                                                                                                                                                                                 |
+| Errores habituales           | `400` validación / conflicto de nickname o email / `mensaje_aviso` > 150; `401` sin JWT en rutas protegidas                                                       |
 
 ## Consultar el perfil
 
@@ -64,7 +64,8 @@ No lleva cuerpo.
   "nickname": "HabitHero",
   "foto_url": "https://res.cloudinary.com/ejemplo/image/upload/s--firma--/v1/perfiles/abc123.jpg",
   "email_pendiente": null,
-  "hora_aviso": "20:00"
+  "hora_aviso": "20:00",
+  "mensaje_aviso": null
 }
 ```
 
@@ -76,6 +77,7 @@ No lleva cuerpo.
 | `foto_url` | string (`uri`) o `null` | URL firmada o temporal de la foto de perfil. `null` si aún no hay foto. No es una URL pública permanente. |
 | `email_pendiente` | string (email) o `null` | Nueva dirección solicitada y aún no confirmada. `null` si no hay cambio en curso. |
 | `hora_aviso` | string | Hora del aviso de falta de prueba del día en formato `HH:MM` (24 h). Por defecto `20:00`. |
+| `mensaje_aviso` | string o `null` | Texto personalizado del recordatorio Web Push. `null` si el usuario no ha configurado uno (el envío usará el mensaje predeterminado; ver [ALERTAS.md](ALERTAS.md)). |
 
 ### Errores
 
@@ -83,14 +85,15 @@ No lleva cuerpo.
 | --- | --- |
 | `401 Unauthorized` | Falta el access token, es inválido o ha expirado. |
 
-## Actualizar nickname y/o hora de aviso
+## Actualizar nickname, hora y/o mensaje de aviso
 
 ### Endpoint
 
 `PATCH /api/perfil/`
 
-Requiere autenticación JWT. Se puede enviar solo `nickname`, solo `hora_aviso`
-o ambos. Los campos omitidos no se modifican.
+Requiere autenticación JWT. Se puede enviar `nickname`, `hora_aviso` y/o
+`mensaje_aviso` (cualquiera no vacío de esos campos). Los campos omitidos no
+se modifican.
 
 ### Petición
 
@@ -101,7 +104,8 @@ Content-Type: application/json
 
 {
   "nickname": "NuevoHero",
-  "hora_aviso": "21:30"
+  "hora_aviso": "21:30",
+  "mensaje_aviso": "¡Ánimo, sube la prueba de hoy!"
 }
 ```
 
@@ -109,8 +113,9 @@ Content-Type: application/json
 | --- | --- | --- | --- |
 | `nickname` | string | no | Si se envía: tras `strip` no vacío; único respecto a otros usuarios sin distinguir mayúsculas/minúsculas. Si coincide con el nickname actual del propio usuario (mismo valor tras normalizar comparación), se acepta sin error. |
 | `hora_aviso` | string | no | Si se envía: formato `HH:MM` en 24 horas (p. ej. `09:05`, `20:00`). |
+| `mensaje_aviso` | string o `null` | no | Si se envía: tras `strip`, longitud máxima 150. Vacío, solo espacios o `null` → se guarda como sin personalizar (`null` en GET; el push usará el default). Si supera 150 → `400` y se conserva el valor actual. |
 
-Debe enviarse al menos uno de los dos campos.
+Debe enviarse al menos uno de: `nickname`, `hora_aviso`, `mensaje_aviso`.
 
 ### Respuesta correcta
 
@@ -121,18 +126,20 @@ El cuerpo tiene la misma forma que `GET /api/perfil/` (perfil actualizado).
 ### Efectos
 
 1. Si viene `nickname`, se valida y, si está libre, se guarda; si está en uso
-
    por otro usuario, se rechaza y se conserva el nickname actual.
 2. Si viene `hora_aviso`, se valida el formato y se persiste para los días
-
    siguientes; si es inválida, se rechaza y se conserva la hora anterior.
-3. Los campos no enviados no cambian.
+3. Si viene `mensaje_aviso`, se normaliza con `strip`. Si queda vacío → `null`
+   (default de envío). Si la longitud tras `strip` supera 150 → `400` y no se
+   cambia. En caso contrario se guarda el texto para los avisos posteriores
+   de **ese** usuario ([ALERTAS.md](ALERTAS.md)).
+4. Los campos no enviados no cambian.
 
 ### Errores
 
 | Código | Condición |
 | --- | --- |
-| `400 Bad Request` | Ningún campo enviable; `nickname` vacío tras strip; nickname en uso; `hora_aviso` con formato inválido. |
+| `400 Bad Request` | Ningún campo enviable; `nickname` vacío tras strip; nickname en uso; `hora_aviso` con formato inválido; `mensaje_aviso` con más de 150 caracteres tras strip. |
 | `401 Unauthorized` | Falta el access token, es inválido o ha expirado. |
 
 Ejemplo de nickname duplicado (`400`):
@@ -148,6 +155,14 @@ Ejemplo de hora inválida (`400`):
 ```json
 {
   "hora_aviso": ["Indica la hora en formato HH:MM."]
+}
+```
+
+Ejemplo de mensaje demasiado largo (`400`):
+
+```json
+{
+  "mensaje_aviso": ["El mensaje de aviso admite como máximo 150 caracteres."]
 }
 ```
 
@@ -404,11 +419,13 @@ Ejemplo de confirmación distinta (`400`):
 ## Notas
 
 - `foto_url` es siempre firmada o temporal cuando hay foto; el cliente no debe
-tratarla como enlace permanente ni cachearla a largo plazo.
+  tratarla como enlace permanente ni cachearla a largo plazo.
 - Hasta confirmar el correo nuevo, el login y el resto de la API siguen
-asociados al email anterior.
+  asociados al email anterior.
 - El enlace de confirmación de correo nuevo se construye con
-`PROFILE_EMAIL_CHANGE_FRONTEND_URL` (por defecto
-`http://localhost:5173/perfil/confirmar-email`; en Docker Compose
-`https://<SITE_ADDRESS>/perfil/confirmar-email`).
+  `PROFILE_EMAIL_CHANGE_FRONTEND_URL` (por defecto
+  `http://localhost:5173/perfil/confirmar-email`; en Docker Compose
+  `https://<SITE_ADDRESS>/perfil/confirmar-email`).
+- `mensaje_aviso` es por usuario: no afecta a las alertas de otros. La UI del
+  apartado «Recordatorio» queda fuera de este contrato HTTP.
 - La especificación OpenAPI está en `/api/schema/` y la UI en `/api/docs/`.

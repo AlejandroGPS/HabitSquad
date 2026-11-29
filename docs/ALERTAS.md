@@ -315,9 +315,31 @@ No se envía si:
 - Las claves VAPID no permiten el envío (error de configuración; no se
 inventan endpoints de diagnóstico en este contrato).
 
-El `body` de la notificación es el `mensaje_aviso` del destinatario o, si es
-`null`, «Todavía no has subido la prueba de hoy.». El `title` es «HabitSquad».
-Este contrato fija cuándo se intenta el envío y qué texto se usa.
+### Contenido de la notificación
+
+El `title` es «HabitSquad». El `body` es el `mensaje_aviso` del destinatario
+o, si es `null`, «Todavía no has subido la prueba de hoy.». Solo se aplica el
+texto del usuario que recibe el aviso; no el de otros miembros.
+
+Ejemplo de payload Web Push (usuario con mensaje personalizado):
+
+```json
+{
+  "title": "HabitSquad",
+  "body": "¡Ánimo, sube la prueba de hoy!"
+}
+```
+
+Ejemplo sin personalizar (`mensaje_aviso` = `null`):
+
+```json
+{
+  "title": "HabitSquad",
+  "body": "Todavía no has subido la prueba de hoy."
+}
+```
+
+Las condiciones de envío anteriores no cambian.
 
 ## Variables de entorno (VAPID)
 
