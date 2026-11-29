@@ -48,3 +48,14 @@ def test_get_perfil_includes_signed_foto_url_and_pending_email(auth_client, user
     assert response.data["email_pendiente"] == "nuevo@example.com"
     assert response.data["hora_aviso"] == "21:30"
     build_url.assert_called_once_with("perfiles/mock")
+
+
+@pytest.mark.django_db
+def test_get_perfil_devuelve_mensaje_aviso_guardado(auth_client, user):
+    user.mensaje_aviso = "¡Ánimo, sube la prueba!"
+    user.save(update_fields=["mensaje_aviso"])
+
+    response = auth_client.get(reverse("perfil:detalle"))
+
+    assert response.status_code == 200
+    assert response.data["mensaje_aviso"] == "¡Ánimo, sube la prueba!"
