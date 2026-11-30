@@ -17,4 +17,5 @@ def serialize_perfil(user: CustomUser) -> dict:
         "foto_url": foto_url,
         "email_pendiente": user.email_pendiente,
         "hora_aviso": user.hora_aviso.strftime("%H:%M"),
+        "mensaje_aviso": user.mensaje_aviso,
     }

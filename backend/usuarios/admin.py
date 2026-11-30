@@ -29,6 +29,7 @@ class CustomUserAdmin(UserAdmin):
                     "foto_perfil_public_id",
                     "email_pendiente",
                     "hora_aviso",
+                    "mensaje_aviso",
                 )
             },
         ),

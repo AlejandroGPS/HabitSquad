@@ -1,12 +1,12 @@
 # Alertas inteligentes — contrato de API
 
 Contrato acordado para las alertas de falta de prueba del día mediante
-Web Push: suscripción del usuario autenticado, uso de la hora de aviso del
-perfil y envío programado solo si ese día aún no hay prueba. La
-implementación y la documentación OpenAPI (`/api/docs/`) deben respetar este
-documento.
+Web Push: suscripción del usuario autenticado, uso de la hora y el mensaje
+de aviso del perfil, y envío programado solo si ese día aún no hay prueba.
+La implementación y la documentación OpenAPI (`/api/docs/`) deben respetar
+este documento.
 
-La hora de aviso se gestiona en el perfil
+La hora y el mensaje de aviso se gestionan en el perfil
 ([PERFIL_USUARIO.md](PERFIL_USUARIO.md)). El worker Django Q2 de producción
 es el mismo que el cierre diario
 ([SINCRONIZACION_TIEMPO_REAL.md](SINCRONIZACION_TIEMPO_REAL.md),
@@ -16,19 +16,21 @@ es el mismo que el cierre diario
 
 ## Decisiones de diseño
 
-| Tema | Acuerdo |
-| --- | --- |
-| Prefijo | `/api/alertas/` |
-| Auth | JWT (`Authorization: Bearer <access>`) en endpoints protegidos → `401` si falta o no es válido |
-| Clave pública VAPID | `GET /api/alertas/vapid-public-key/` (pública; el cliente la necesita para suscribirse) |
-| Alta de suscripción | `POST /api/alertas/suscripcion/` con body Web Push (`endpoint`, `keys.p256dh`, `keys.auth`) |
-| Baja de suscripción | `DELETE /api/alertas/suscripcion/` con el `endpoint` de la suscripción a eliminar |
-| Hora de aviso | No se duplica: se consulta y cambia en `GET`/`PATCH /api/perfil/` (`hora_aviso`, default `20:00`, formato `HH:MM`, zona de la app `Europe/Madrid`) |
-| Cuándo enviar | A la `hora_aviso` del usuario, si ese día (calendario `Europe/Madrid`) **no** tiene prueba subida |
-| Cuándo no enviar | Si ya existe al menos un registro de prueba del usuario con fecha de hoy; o no hay suscripción; o el usuario no tiene hábito en ningún escuadrón |
-| Envío programado | No hay endpoint HTTP para «disparar» la alerta; lo ejecuta el worker Django Q2 (mismo proceso/infra que el cierre diario) |
-| VAPID | Claves en variables de entorno; solo la pública se expone por API; nunca secretos en el repositorio |
-| Fuera de este contrato HTTP | UI, permisos del navegador, service worker / PWA (frontend) |
+| Tema                        | Acuerdo                                                                                                                                                                                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prefijo                     | `/api/alertas/`                                                                                                                                                                                                                                             |
+| Auth                        | JWT (`Authorization: Bearer <access>`) en endpoints protegidos → `401` si falta o no es válido                                                                                                                                                              |
+| Clave pública VAPID         | `GET /api/alertas/vapid-public-key/` (pública; el cliente la necesita para suscribirse)                                                                                                                                                                     |
+| Alta de suscripción         | `POST /api/alertas/suscripcion/` con body Web Push (`endpoint`, `keys.p256dh`, `keys.auth`)                                                                                                                                                                 |
+| Baja de suscripción         | `DELETE /api/alertas/suscripcion/` con el `endpoint` de la suscripción a eliminar                                                                                                                                                                           |
+| Hora de aviso               | No se duplica: se consulta y cambia en `GET`/`PATCH /api/perfil/` (`hora_aviso`, default `20:00`, formato `HH:MM`, zona de la app `Europe/Madrid`)                                                                                                          |
+| Mensaje de aviso            | No se duplica: se consulta y cambia en `GET`/`PATCH /api/perfil/` (`mensaje_aviso`); máx. 150 caracteres; vacío/espacios → `null` (sin personalizar); cuerpo del push = texto propio o 'Todavía no has subido la prueba de hoy.'; solo afecta a ese usuario |
+| Cuándo enviar               | A la `hora_aviso` del usuario, si ese día (calendario `Europe/Madrid`) **no** tiene prueba subida                                                                                                                                                           |
+| Cuándo no enviar            | Si ya existe al menos un registro de prueba del usuario con fecha de hoy; o no hay suscripción; o el usuario no tiene hábito en ningún escuadrón                                                                                                            |
+| Contenido del push          | `title` fijo «HabitSquad»; `body` = `mensaje_aviso` del usuario o el default si es `null`. Las reglas de elegibilidad no cambian                                                                                                                            |
+| Envío programado            | No hay endpoint HTTP para «disparar» la alerta; lo ejecuta el worker Django Q2 (mismo proceso/infra que el cierre diario)                                                                                                                                   |
+| VAPID                       | Claves en variables de entorno; solo la pública se expone por API; nunca secretos en el repositorio                                                                                                                                                         |
+| Fuera de este contrato HTTP | UI (apartado Recordatorio del perfil, permisos del navegador, service worker / PWA)                                                                                                                                                                         |
 
 ## Rutas
 
@@ -66,15 +68,15 @@ mensaje no puede estar vacío.
 ### Elegibilidad y límite
 
 - El destinatario debe tener un hábito diario configurado en el escuadrón y
-  seguir pendiente en la fecha local actual. Se considera pendiente si aún no
-  existe registro de hoy o si el registro permanece en estado `pendiente`.
+seguir pendiente en la fecha local actual. Se considera pendiente si aún no
+existe registro de hoy o si el registro permanece en estado `pendiente`.
 - Si el destinatario ya está `cumplido` o `no_cumplido`, el toque se rechaza.
 - Se registra como máximo un toque por destinatario y fecha local
-  (`Europe/Madrid`), global entre escuadrones. Un nuevo intento ese día
-  responde `409` y no genera otro envío.
+(`Europe/Madrid`), global entre escuadrones. Un nuevo intento ese día
+responde `409` y no genera otro envío.
 - El destinatario necesita una suscripción Web Push utilizable. El backend no
-  puede consultar directamente el permiso del navegador; detecta la ausencia
-  de suscripción o el fallo del envío push y rechaza la operación.
+puede consultar directamente el permiso del navegador; detecta la ausencia
+de suscripción o el fallo del envío push y rechaza la operación.
 
 ### Respuesta de envío
 
@@ -259,6 +261,7 @@ Sin cuerpo.
 
 1. Si la suscripción existe y pertenece al usuario, se elimina.
 2. Si no existe para ese usuario, la operación es idempotente: también `204`
+
    (no se revela si el endpoint existía).
 
 ### Errores
@@ -268,17 +271,19 @@ Sin cuerpo.
 | `400 Bad Request` | Falta `endpoint` o está vacío. |
 | `401 Unauthorized` | Falta el access token, es inválido o ha expirado. |
 
-## Hora de aviso (perfil)
+## Hora y mensaje de aviso (perfil)
 
-La hora a la que el sistema intenta enviar el recordatorio es `hora_aviso` del
-usuario. No hay endpoints bajo `/api/alertas/` para leerla o cambiarla.
+La hora y el texto del recordatorio son `hora_aviso` y `mensaje_aviso` del
+usuario. No hay endpoints bajo `/api/alertas/` para leerlos o cambiarlos.
 
-- Consulta: `GET /api/perfil/` → campo `hora_aviso` (default `20:00`).
-- Cambio: `PATCH /api/perfil/` con `{ "hora_aviso": "21:30" }`.
+- Consulta: `GET /api/perfil/` → `hora_aviso` (default `20:00`) y
+`mensaje_aviso` (`null` si no hay texto personalizado).
+- Cambio: `PATCH /api/perfil/` con `hora_aviso` y/o `mensaje_aviso`
+(máx. 150 caracteres; vacío o solo espacios → `null`).
 
 Contrato detallado: [PERFIL_USUARIO.md](PERFIL_USUARIO.md). Tras un cambio
-válido, los avisos posteriores usan la nueva hora (calendario
-`Europe/Madrid`).
+válido, los avisos posteriores usan la nueva hora y el cuerpo acordado
+(calendario `Europe/Madrid`).
 
 ## Comportamiento del envío programado (no es un endpoint HTTP)
 
@@ -293,10 +298,12 @@ Se envía una notificación Web Push al usuario si se cumplen todas:
 1. Tiene al menos una suscripción registrada.
 2. Tiene al menos un hábito diario asignado en algún escuadrón.
 3. En la fecha local de hoy (`Europe/Madrid`) **no** existe ningún
+
    `RegistroDiario` (prueba) asociado a sus hábitos.
 4. La hora local actual corresponde a su `hora_aviso` (según la
+
    planificación acordada en la implementación; p. ej. ventana del minuto
-   configurado).
+    configurado).
 
 ### Condiciones para no enviar
 
@@ -306,10 +313,33 @@ No se envía si:
 - No hay suscripción, o
 - No tiene hábito en ningún escuadrón, o
 - Las claves VAPID no permiten el envío (error de configuración; no se
-  inventan endpoints de diagnóstico en este contrato).
+inventan endpoints de diagnóstico en este contrato).
 
-El contenido textual de la notificación (título/cuerpo) lo fija la
-implementación; este contrato solo fija cuándo se intenta el envío.
+### Contenido de la notificación
+
+El `title` es «HabitSquad». El `body` es el `mensaje_aviso` del destinatario
+o, si es `null`, «Todavía no has subido la prueba de hoy.». Solo se aplica el
+texto del usuario que recibe el aviso; no el de otros miembros.
+
+Ejemplo de payload Web Push (usuario con mensaje personalizado):
+
+```json
+{
+  "title": "HabitSquad",
+  "body": "¡Ánimo, sube la prueba de hoy!"
+}
+```
+
+Ejemplo sin personalizar (`mensaje_aviso` = `null`):
+
+```json
+{
+  "title": "HabitSquad",
+  "body": "Todavía no has subido la prueba de hoy."
+}
+```
+
+Las condiciones de envío anteriores no cambian.
 
 ## Variables de entorno (VAPID)
 
@@ -328,16 +358,21 @@ Si falta la clave pública, `GET /api/alertas/vapid-public-key/` responde
 ## Notas
 
 1. Un usuario puede tener varias suscripciones (varios dispositivos); cada
+
    una se identifica por `endpoint`.
-2. Cambiar `hora_aviso` en el perfil no requiere volver a suscribirse.
+2. Cambiar `hora_aviso` o `mensaje_aviso` en el perfil no requiere volver a
+
+   suscribirse.
 3. El frontend gestiona permisos del navegador y el service worker; este
+
    documento solo cubre la API y el criterio de envío. La pantalla `/alertas`,
-   la suscripción y el service worker del cliente se describen en la sección
-   «Alertas» de [frontend/README.md](../frontend/README.md). Al cerrar sesión,
-   el cliente llama a `DELETE /api/alertas/suscripcion/` antes de revocar el
-   refresh.
+    la suscripción y el service worker del cliente se describen en la sección
+    «Alertas» de [frontend/README.md](../frontend/README.md). Al cerrar sesión,
+    el cliente llama a `DELETE /api/alertas/suscripcion/` antes de revocar el
+    refresh.
 4. El worker Q2 de alertas reutiliza la infra documentada en
+
    [SINCRONIZACION_TIEMPO_REAL.md](SINCRONIZACION_TIEMPO_REAL.md) y
-   [DESPLIEGUE.md](DESPLIEGUE.md); no exige Channels ni WebSockets. Al
-   arrancar, el worker ejecuta `programar_alertas` (horario cada minuto,
-   idempotente) junto a `programar_cierre_diario`.
+    [DESPLIEGUE.md](DESPLIEGUE.md); no exige Channels ni WebSockets. Al
+    arrancar, el worker ejecuta `programar_alertas` (horario cada minuto,
+    idempotente) junto a `programar_cierre_diario`.

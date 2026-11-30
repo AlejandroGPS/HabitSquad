@@ -98,6 +98,16 @@ class CustomUser(AbstractUser):
         verbose_name="alert time",
         help_text="Time for the missing daily proof reminder (default 20:00).",
     )
+    # Texto del recordatorio Web Push, null = usar el mensaje predeterminado al enviar
+    mensaje_aviso = models.CharField(
+        max_length=150,
+        blank=True,
+        null=True,
+        verbose_name="alert message",
+        help_text=(
+            "Custom daily reminder text (max 150). Null uses the default push body."
+        ),
+    )
 
     objects = CustomUserManager()
 

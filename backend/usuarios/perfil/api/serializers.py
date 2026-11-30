@@ -31,6 +31,17 @@ class PerfilUsuarioSerializer(serializers.Serializer):
     hora_aviso = serializers.CharField(
         help_text="Hora del aviso de falta de prueba (HH:MM, 24 h). Por defecto 20:00.",
     )
+    mensaje_aviso = serializers.CharField(
+        allow_null=True,
+        help_text=(
+            "Texto personalizado del recordatorio Web Push. null si no hay "
+            "personalización (el envío usa el mensaje predeterminado)."
+        ),
+    )
+
+
+_MENSAJE_AVISO_MAX = 150
+_MENSAJE_AVISO_LARGO = "El mensaje de aviso admite como máximo 150 caracteres."
 
 
 @extend_schema_serializer(component_name="PerfilUsuarioUpdate")
@@ -48,13 +59,26 @@ class PerfilUsuarioUpdateSerializer(serializers.Serializer):
         required=False,
         help_text="Hora en formato HH:MM (24 h), por ejemplo 20:00 o 09:05.",
     )
+    mensaje_aviso = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        trim_whitespace=False,
+        help_text=(
+            "Tras strip, máximo 150 caracteres. Vacío, solo espacios o null "
+            "quita la personalización. Si supera 150 → 400."
+        ),
+    )
 
     def validate(self, attrs):
         if (
             "nickname" not in self.initial_data
             and "hora_aviso" not in self.initial_data
+            and "mensaje_aviso" not in self.initial_data
         ):
-            raise serializers.ValidationError("Debes enviar nickname y/o hora_aviso.")
+            raise serializers.ValidationError(
+                "Debes enviar nickname, hora_aviso y/o mensaje_aviso."
+            )
         return attrs
 
     def validate_nickname(self, value):
@@ -82,6 +106,16 @@ class PerfilUsuarioUpdateSerializer(serializers.Serializer):
                 "Indica la hora en formato HH:MM."
             ) from error
 
+    def validate_mensaje_aviso(self, value):
+        if value is None:
+            return None
+        texto = value.strip()
+        if not texto:
+            return None
+        if len(texto) > _MENSAJE_AVISO_MAX:
+            raise serializers.ValidationError(_MENSAJE_AVISO_LARGO)
+        return texto
+
     def save(self, **kwargs):
         user = self.context["request"].user
         update_fields: list[str] = []
@@ -92,6 +126,9 @@ class PerfilUsuarioUpdateSerializer(serializers.Serializer):
         if "hora_aviso" in self.validated_data:
             user.hora_aviso = self.validated_data["hora_aviso"]
             update_fields.append("hora_aviso")
+        if "mensaje_aviso" in self.validated_data:
+            user.mensaje_aviso = self.validated_data["mensaje_aviso"]
+            update_fields.append("mensaje_aviso")
 
         if update_fields:
             user.save(update_fields=update_fields)
@@ -216,6 +253,7 @@ class PerfilPasswordChangeResponseSerializer(serializers.Serializer):
 class ErrorValidacionPerfilSerializer(serializers.Serializer):
     nickname = serializers.ListField(child=serializers.CharField(), required=False)
     hora_aviso = serializers.ListField(child=serializers.CharField(), required=False)
+    mensaje_aviso = serializers.ListField(child=serializers.CharField(), required=False)
     foto = serializers.ListField(child=serializers.CharField(), required=False)
     email = serializers.ListField(child=serializers.CharField(), required=False)
     password_actual = serializers.ListField(
