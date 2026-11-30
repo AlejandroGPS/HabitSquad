@@ -31,6 +31,9 @@ SQUAD_PANEL_KEYS = {
     "creador_id",
     "miembros",
     "racha",
+    "salvavidas_disponible",
+    "salvavidas_racha_recuperable",
+    "salvavidas_usado_este_mes",
 }
 
 MEMBER_PANEL_KEYS = {
@@ -207,6 +210,64 @@ def test_squad_detail_panel_happy_path_includes_nicknames(
         "fecha": today.isoformat(),
         "estado": "pendiente",
     }
+
+
+@pytest.mark.django_db
+def test_squad_detail_refleja_estado_salvavidas(api_client, member, squad):
+    Escuadron.objects.filter(pk=squad.pk).update(
+        salvavidas_racha_recuperable=5,
+        salvavidas_fecha_rotura=timezone.localdate(),
+    )
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["salvavidas_disponible"] is True
+    assert response.data["salvavidas_racha_recuperable"] == 5
+    assert response.data["salvavidas_usado_este_mes"] is False
+
+
+@pytest.mark.django_db
+def test_squad_detail_muestra_racha_restaurada_si_supera_la_calculada(
+    api_client, member, squad
+):
+    Escuadron.objects.filter(pk=squad.pk).update(salvavidas_racha_restaurada=4)
+
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["racha"] == 4
+
+
+@pytest.mark.django_db
+def test_squad_detail_marca_salvavidas_usado_este_mes(api_client, member, squad):
+    Escuadron.objects.filter(pk=squad.pk).update(
+        salvavidas_usado_en=timezone.localdate()
+    )
+
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["salvavidas_usado_este_mes"] is True
+
+
+@pytest.mark.django_db
+def test_squad_detail_tras_uso_salvavidas_refleja_estado_y_racha(
+    api_client, member, squad
+):
+    Escuadron.objects.filter(pk=squad.pk).update(
+        salvavidas_racha_restaurada=6,
+        salvavidas_usado_en=timezone.localdate(),
+        salvavidas_racha_recuperable=None,
+        salvavidas_fecha_rotura=None,
+    )
+
+    response = authenticated_client(api_client, member).get(detail_url(squad))
+
+    assert response.status_code == 200
+    assert response.data["racha"] == 6
+    assert response.data["salvavidas_disponible"] is False
+    assert response.data["salvavidas_racha_recuperable"] is None
+    assert response.data["salvavidas_usado_este_mes"] is True
 
 
 @pytest.mark.django_db
@@ -458,3 +519,6 @@ def test_squad_detail_is_documented_in_openapi_schema(api_client):
     assert set(squad_props) >= SQUAD_PANEL_KEYS
     assert "codigo_invitacion" in squad_props
     assert "racha" in squad_props
+    assert "salvavidas_disponible" in squad_props
+    assert "salvavidas_racha_recuperable" in squad_props
+    assert "salvavidas_usado_este_mes" in squad_props

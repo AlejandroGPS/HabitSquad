@@ -74,8 +74,9 @@ están resumidos en [backend/README.md](backend/README.md).
   instrucciones de instalación.
 - `docs/CREAR_ESCUADRON.md`: contrato del endpoint de creación de escuadrones.
 - `docs/UNIRSE_ESCUADRON.md`: contrato del endpoint de unión a un escuadrón.
-- `docs/PERFIL_USUARIO.md`: contrato de consulta y actualización del perfil (incl. mensaje de aviso).
-- `docs/ALERTAS.md`: contrato de suscripción Web Push, avisos de falta de prueba y mensaje personalizado.
+- `docs/PERFIL_USUARIO.md`: contrato de consulta y actualización del perfil.
+- `docs/ALERTAS.md`: contrato de suscripción Web Push y avisos de falta de prueba.
+- `docs/SALVAVIDAS.md`: contrato del salvavidas de racha grupal.
 - `docs/REPORT.md`: informe del proyecto, que se completará según se acuerde.
 - `backend/README.md` y `frontend/README.md`: instrucciones específicas de cada
   aplicación cuando se implemente su configuración.

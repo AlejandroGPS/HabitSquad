@@ -116,12 +116,21 @@ Cada usuario tiene un único hábito por escuadrón. El hábito se asocia a
 - `PUT /api/escuadrones/{escuadron_id}/habito/`: crea o actualiza el hábito
   propio.
 - `GET /api/escuadrones/{escuadron_id}/habito/`: consulta el hábito propio.
-- `GET /api/escuadrones/{escuadron_id}/`: consulta el escuadrón y el hábito de
-  cada miembro.
+- `GET /api/escuadrones/{escuadron_id}/`: consulta el escuadrón, el hábito de
+  cada miembro, la `racha` y los campos `salvavidas_*` del panel.
 
 Todos requieren JWT y pertenencia al escuadrón. La opción `otro` requiere un
 texto personalizado no vacío de hasta 255 caracteres. El contrato completo
 está en [docs/HABITOS.md](../docs/HABITOS.md).
+
+## API de salvavidas (racha grupal)
+
+`POST /api/escuadrones/{escuadron_id}/salvavidas/` permite a un miembro
+recuperar la racha el día de la rotura (antes de las 23:59, `Europe/Madrid`),
+restaurándola a N, con un uso por escuadrón y mes natural. Requiere JWT y
+pertenencia. Contrato: [docs/SALVAVIDAS.md](../docs/SALVAVIDAS.md). La ruta y
+el schema OpenAPI están en `escuadrones/salvavidas/`; la lógica real es T108
+(el stub responde `501` hasta entonces).
 
 ## Usuario
 
