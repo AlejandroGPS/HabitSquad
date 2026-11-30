@@ -58,3 +58,10 @@ def test_perfil_endpoints_are_included_in_openapi_schema():
         and name != "PerfilUsuario"
     ]
     assert update_schema_names, "falta el schema de actualización con mensaje_aviso"
+
+    # schema inline sin $ref
+    inline_props = _schema_properties(
+        components,
+        {"properties": {"mensaje_aviso": {"type": "string"}}},
+    )
+    assert "mensaje_aviso" in inline_props
