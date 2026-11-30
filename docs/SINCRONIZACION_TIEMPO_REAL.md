@@ -113,6 +113,7 @@ Los valores de `motivo` y cuándo se emiten son:
 | `prueba_actualizada` | Se crea o actualiza la prueba diaria de un miembro; incluye `registro_id`. |
 | `voto_emitido` | Se registra un voto de validación; incluye `registro_id`. El estado puede pasar a `cumplido` al alcanzar la mayoría de votos afirmativos. |
 | `cierre_diario` | Se cierra una prueba pendiente o el proceso programado notifica el cambio de día para recalcular la racha. |
+| `salvavidas_usado` | Un miembro restaura la racha del escuadrón con el salvavidas ([SALVAVIDAS.md](SALVAVIDAS.md)). Sin `registro_id`. |
 
 El evento se publica después del commit de la operación. Es una notificación de
 cambio, no una instantánea ni un historial durable: puede no recibirse si el
@@ -152,11 +153,12 @@ también procesa fechas anteriores que sigan pendientes. Los registros ya
 cerrados no se modifican.
 
 La racha es común a todo el escuadrón, pero se calcula a partir de los estados
-diarios; no hay un contador de racha persistido aparte. Un día cuenta como
-cumplido cuando todos los miembros elegibles para ese día tienen su registro en
-estado `cumplido`. Una membresía empieza a contar desde el día siguiente a su
-alta. La jornada actual no suma ni rompe la racha mientras siga abierta. Al
-cambiar la fecha, el cierre de las pruebas pendientes de ayer fija el resultado
+diarios; no hay un contador de racha persistido aparte salvo el N recuperable
+del salvavidas ([SALVAVIDAS.md](SALVAVIDAS.md)). Un día cuenta como cumplido
+cuando todos los miembros elegibles para ese día tienen su registro en estado
+`cumplido`. Una membresía empieza a contar desde el día siguiente a su alta. La
+jornada actual no suma ni rompe la racha mientras siga abierta. Al cambiar la
+fecha, el cierre de las pruebas pendientes de ayer fija el resultado
 definitivo: una jornada en que todos cumplieron pasa de N a N+1; si alguien no
 alcanzó la mayoría afirmativa, la racha se reinicia a cero. El valor del detalle
 REST refleja jornadas cerradas y el evento `cierre_diario` avisa a los clientes

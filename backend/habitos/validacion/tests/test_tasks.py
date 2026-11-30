@@ -106,3 +106,45 @@ def test_programar_cierre_diario_es_idempotente():
     assert horario.next_run == proxima_ejecucion
     assert timezone.localtime(horario.next_run).hour == 0
     assert timezone.localtime(horario.next_run).minute == 0
+
+
+@pytest.mark.django_db
+def test_tarea_registra_racha_recuperable_cuando_hay_rotura_n_a_0(
+    registro_pendiente_ayer,
+):
+    escuadron = registro_pendiente_ayer.habito.membresia.escuadron
+    hoy = timezone.localdate()
+    dias_atras = timezone.now() - timedelta(days=10)
+    Escuadron.objects.filter(pk=escuadron.pk).update(creado_en=dias_atras)
+    Membresia.objects.filter(escuadron=escuadron).update(unido_en=dias_atras)
+    RegistroDiario.objects.create(
+        habito=registro_pendiente_ayer.habito,
+        fecha=hoy - timedelta(days=2),
+        estado=RegistroDiario.Estado.CUMPLIDO,
+        cloudinary_public_id="pruebas/pre-rotura-cumplido",
+    )
+
+    cerrar_jornadas_pendientes()
+
+    escuadron.refresh_from_db()
+    assert escuadron.salvavidas_racha_recuperable == 1
+    assert escuadron.salvavidas_fecha_rotura == hoy
+    assert escuadron.salvavidas_racha_restaurada is None
+
+
+@pytest.mark.django_db
+def test_tarea_no_registra_rotura_si_no_hay_cambio_de_n_a_0(registro_pendiente_ayer):
+    escuadron = registro_pendiente_ayer.habito.membresia.escuadron
+    escuadron.salvavidas_racha_recuperable = None
+    escuadron.salvavidas_fecha_rotura = None
+    escuadron.save(
+        update_fields=["salvavidas_racha_recuperable", "salvavidas_fecha_rotura"]
+    )
+    registro_pendiente_ayer.estado = RegistroDiario.Estado.CUMPLIDO
+    registro_pendiente_ayer.save(update_fields=["estado"])
+
+    cerrar_jornadas_pendientes()
+
+    escuadron.refresh_from_db()
+    assert escuadron.salvavidas_racha_recuperable is None
+    assert escuadron.salvavidas_fecha_rotura is None

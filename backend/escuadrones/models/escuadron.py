@@ -25,6 +25,27 @@ class Escuadron(models.Model):
         related_name="escuadrones",
     )
     creado_en = models.DateTimeField(auto_now_add=True)
+    # estado del salvavidas: N recuperable tras rotura, ventana y cupo mensual
+    salvavidas_racha_recuperable = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="N a restaurar tras una rotura; null si no hay ventana activa.",
+    )
+    salvavidas_fecha_rotura = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Día local (Europe/Madrid) en que la racha pasó de N a 0.",
+    )
+    salvavidas_usado_en = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Fecha del último uso; un uso por mes natural Europe/Madrid.",
+    )
+    salvavidas_racha_restaurada = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="N mostrado en el panel tras un uso exitoso del salvavidas.",
+    )
 
     class Meta:
         constraints: ClassVar[list] = [

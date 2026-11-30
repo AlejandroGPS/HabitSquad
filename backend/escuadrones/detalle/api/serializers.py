@@ -2,6 +2,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from escuadrones.models import Escuadron, Membresia
+from escuadrones.salvavidas.services import estado_salvavidas, racha_panel
 from habitos.api.serializers import HabitoDiarioSerializer
 from habitos.models import RegistroDiario
 from habitos.prueba.services import build_signed_foto_url
@@ -114,10 +115,39 @@ class EscuadronDetalleSerializer(EscuadronConMiembrosSerializer):
         read_only=True,
     )
     racha = serializers.SerializerMethodField()
+    salvavidas_disponible = serializers.SerializerMethodField(
+        help_text=(
+            "true si el salvavidas se puede usar ahora. Detalle en docs/SALVAVIDAS.md."
+        ),
+    )
+    salvavidas_racha_recuperable = serializers.SerializerMethodField(
+        help_text="N que se restauraría; null si no hay rotura elegible.",
+    )
+    salvavidas_usado_este_mes = serializers.SerializerMethodField(
+        help_text=(
+            "true si el escuadrón ya usó el salvavidas en el mes natural actual."
+        ),
+    )
 
     class Meta(EscuadronConMiembrosSerializer.Meta):
-        fields = (*EscuadronConMiembrosSerializer.Meta.fields, "racha")
+        fields = (
+            *EscuadronConMiembrosSerializer.Meta.fields,
+            "racha",
+            "salvavidas_disponible",
+            "salvavidas_racha_recuperable",
+            "salvavidas_usado_este_mes",
+        )
         read_only_fields = fields
 
     def get_racha(self, obj) -> int:
-        return self.context["resumen"].racha
+        return racha_panel(obj, self.context["resumen"].racha)
+
+    def get_salvavidas_disponible(self, obj) -> bool:
+        return estado_salvavidas(obj).disponible
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_salvavidas_racha_recuperable(self, obj) -> int | None:
+        return estado_salvavidas(obj).racha_recuperable
+
+    def get_salvavidas_usado_este_mes(self, obj) -> bool:
+        return estado_salvavidas(obj).usado_este_mes
