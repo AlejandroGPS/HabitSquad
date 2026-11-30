@@ -475,6 +475,90 @@
     }
   }
 
+  /* Llama de la tarjeta «Racha»: la cinta cambia con los días y el brillo crece por nivel. */
+  .racha-llama {
+    position: relative;
+    --brillo: transparent;
+    filter: drop-shadow(0 0 var(--brillo-tam, 0) var(--brillo));
+  }
+
+  .racha-llama[data-nivel='apagada'] {
+    filter: grayscale(1) brightness(1.05) contrast(0.9);
+  }
+
+  .racha-llama[data-nivel='azul'] {
+    --brillo: rgb(255 224 170 / 0.5);
+    --brillo-tam: 10px;
+  }
+
+  .racha-llama[data-nivel='morada'] {
+    --brillo: rgb(255 226 150 / 0.75);
+    --brillo-tam: 14px;
+  }
+
+  .racha-llama[data-nivel='negra'] {
+    --brillo: rgb(255 210 70 / 0.95);
+    --brillo-tam: 18px;
+  }
+
+  .racha-llama[data-nivel='negra']::before,
+  .racha-llama[data-nivel='negra']::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    aspect-ratio: 1;
+    background: #fff4c2;
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  }
+
+  .racha-llama[data-nivel='negra']::before {
+    top: 16%;
+    left: -2%;
+    width: 20%;
+  }
+
+  .racha-llama[data-nivel='negra']::after {
+    top: 2%;
+    right: 6%;
+    width: 13%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* La utilidad animate-bob gana a esta capa: el pulso se suma a través de su variable. */
+    .racha-llama:is([data-nivel='morada'], [data-nivel='negra']) {
+      --animate-bob: bob 2.4s ease-in-out infinite, racha-brillo 2.4s ease-in-out infinite alternate;
+    }
+
+    .racha-llama[data-nivel='negra']::before,
+    .racha-llama[data-nivel='negra']::after {
+      animation: racha-destello 1.8s ease-in-out infinite;
+    }
+
+    .racha-llama[data-nivel='negra']::after {
+      animation-delay: -0.9s;
+    }
+  }
+
+  @keyframes racha-brillo {
+    to {
+      filter: drop-shadow(0 0 calc(var(--brillo-tam) * 1.6) var(--brillo));
+    }
+  }
+
+  @keyframes racha-destello {
+    0%,
+    100% {
+      scale: 0.55;
+      opacity: 0.5;
+      rotate: 0deg;
+    }
+    50% {
+      scale: 1;
+      opacity: 1;
+      rotate: 45deg;
+    }
+  }
+
   /* Pasos de la portada. Cada pieza ya está pintada en su estado final y su animación
      solo define el punto de partida; así, sin animaciones, se ve todo tal cual. */
   @media (prefers-reduced-motion: no-preference) {

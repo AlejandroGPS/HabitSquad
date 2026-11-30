@@ -5,7 +5,7 @@ describe('rachaCard', () => {
   it('muestra los días seguidos y la mascota decorativa', () => {
     const card = rachaCard({ racha: 12 })
 
-    expect(card.textContent).toBe('Racha12días seguidos')
+    expect(card.textContent).toBe('Racha12días seguidosCinta azul')
     expect(card.querySelector('img').alt).toBe('')
     expect(card.classList.contains('row-span-2')).toBe(true)
   })
