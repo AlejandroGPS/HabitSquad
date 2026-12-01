@@ -65,6 +65,20 @@ describe('página de presentación', () => {
     expect(element.querySelector('h1').textContent).toBe(TITULO)
   })
 
+  it('con sesión, la barra y el principio llevan a tus escuadrones en vez de pedir la cuenta', () => {
+    saveSession({ access: 'access-token', refresh: 'refresh-token' })
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    const element = ruta('/').view({ navigate: vi.fn() })
+    const barra = element.querySelector('header')
+    const hero = element.querySelector('#inicio')
+
+    expect(enlace(barra, 'Mis escuadrones').getAttribute('href')).toBe('/escuadrones')
+    expect(barra.querySelector('[aria-label="Tu cuenta"]')).not.toBeNull()
+    expect(barra.querySelector('nav[aria-label="Cuenta"]')).toBeNull()
+    expect(enlace(hero, 'Ir a mis escuadrones').getAttribute('href')).toBe('/escuadrones')
+    expect(enlace(hero, 'Crear cuenta')).toBeUndefined()
+  })
+
   it('los botones del principio llevan a registro y a inicio de sesión', () => {
     const { element } = mount()
     const hero = element.querySelector('#inicio')
@@ -131,6 +145,41 @@ describe('página de presentación', () => {
     expect(enlace(element, 'Crear mi escuadrón').getAttribute('href')).toBe(
       '/registro?siguiente=%2Fescuadrones%2Fnuevo',
     )
+  })
+})
+
+describe('ir a tus escuadrones desde la presentación', () => {
+  function pulsarMisEscuadrones(navigate) {
+    const element = presentacionScreen({ navigate, cuenta: document.createElement('div') })
+    document.body.replaceChildren(element)
+    const evento = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    enlace(element.querySelector('header'), 'Mis escuadrones').dispatchEvent(evento)
+    return evento
+  }
+
+  afterEach(() => {
+    delete document.startViewTransition
+  })
+
+  it('con transiciones del navegador, cambia de página dentro de la transición', () => {
+    const cambios = []
+    document.startViewTransition = vi.fn((cambio) => {
+      cambios.push(cambio)
+      return { finished: Promise.resolve() }
+    })
+    const navigate = vi.fn()
+
+    expect(pulsarMisEscuadrones(navigate).defaultPrevented).toBe(true)
+    expect(navigate).not.toHaveBeenCalled()
+    cambios[0]()
+    expect(navigate).toHaveBeenCalledWith('/escuadrones')
+  })
+
+  it('sin transiciones, el enlace lo lleva el enrutador como cualquier otro', () => {
+    const navigate = vi.fn()
+
+    expect(pulsarMisEscuadrones(navigate).defaultPrevented).toBe(false)
+    expect(navigate).not.toHaveBeenCalled()
   })
 })
 

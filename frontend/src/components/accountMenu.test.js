@@ -57,11 +57,11 @@ describe('accountMenu', () => {
     expect(panel(menu).hidden).toBe(true)
   })
 
-  it('enlaza crear y unirse a un escuadrón', () => {
-    const menu = mount({ nombre: 'Alejandro' })
-    const hrefs = [...menu.querySelectorAll('a[data-link]')].map((link) => link.getAttribute('href'))
+  it('solo enlaza al perfil y permite cerrar sesión', () => {
+    const menu = mount({ nombre: 'Alejandro', onLogout: vi.fn() })
+    const opciones = [...panel(menu).querySelectorAll('a, button')].map((item) => item.textContent.trim())
 
-    expect(hrefs).toEqual(['/perfil', '/escuadrones/nuevo', '/escuadrones/unirse'])
+    expect(opciones).toEqual(['Ver perfil', 'Cerrar sesión'])
   })
 
   it('fuera del perfil no marca nada', () => {
@@ -91,7 +91,7 @@ describe('accountMenu', () => {
     const menu = mount({ nombre: 'Alejandro' })
     toggle(menu).click()
 
-    menu.querySelector('a[href="/escuadrones/nuevo"]').dispatchEvent(
+    menu.querySelector('a[href="/perfil"]').dispatchEvent(
       new MouseEvent('click', { bubbles: true }),
     )
 

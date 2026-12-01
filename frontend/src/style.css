@@ -300,6 +300,12 @@
     }
   }
 
+  /* El botón de la portada vuela hasta su sitio en la barra de la app (ver presentacion.js). */
+  ::view-transition-group(mis-escuadrones) {
+    animation-duration: 0.5s;
+    animation-timing-function: cubic-bezier(0.3, 1.2, 0.5, 1);
+  }
+
   @keyframes hueco-brillo {
     from {
       background-position: -100% 0;
@@ -336,6 +342,28 @@
       box-shadow 0.35s,
       -webkit-backdrop-filter 0.35s,
       backdrop-filter 0.35s;
+  }
+
+  .boton-app-texto {
+    display: inline-flex;
+    max-width: 11rem;
+    overflow: hidden;
+    padding-inline-start: 0.5rem;
+  }
+
+  [data-scrolled] .boton-app-texto {
+    max-width: 0;
+    padding-inline-start: 0;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .boton-app-texto {
+      transition:
+        max-width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+        padding 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.3s;
+    }
   }
 
   [data-scrolled] > .nav-portada {

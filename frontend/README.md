@@ -47,7 +47,14 @@ verificar el correo, `/login` pide `POST /api/auth/token/` y guarda la sesión
 en `localStorage` con la clave `habitsquad.session`.
 
 A continuación la aplicación abre `/escuadrones`, «Mis escuadrones». La presentación
-está en `/`. En desarrollo, Vite reenvía `/api` y `/ws` a
+está en `/`, también con la sesión iniciada: entonces la barra enseña el botón
+«Mis escuadrones» junto al menú de la cuenta y el principio cambia «Crear cuenta»
+por «Ir a mis escuadrones». Al pulsarlos, el botón vuela hasta su sitio en la barra
+de la app (View Transitions; sin animación si el navegador no las tiene o con
+«reducir movimiento»). Al bajar por la portada, el botón de la barra se queda en
+el icono. Dentro de la app, la barra enlaza a «Mis escuadrones» y «Explorar»
+(`/escuadrones/buscar`), el logo lleva a la presentación y el menú de la cuenta
+tiene «Ver perfil» y «Cerrar sesión». En desarrollo, Vite reenvía `/api` y `/ws` a
 `http://127.0.0.1:8000`. El contrato de la API está en
 OpenAPI y el recorrido de la sesión, en `docs/AUTENTICACION_JWT.md`.
 
@@ -190,7 +197,7 @@ HTTPS, así que se prueba con la versión desplegada.
 
 ## Alertas
 
-La pantalla `/alertas` (sección «Alertas» del menú) activa los avisos push de
+La pantalla `/alertas` (la campana y la sección «Alertas» del menú del escuadrón) activa los avisos push de
 este navegador y enseña la hora de aviso del perfil. «Cambiar hora» lleva a
 `/perfil/editar#recordatorio`, donde se guarda con `PATCH /api/perfil/`.
 
@@ -233,7 +240,7 @@ incógnito.
 
 ## Perfil de usuario
 
-El menú de cuenta enlaza a `/perfil` y `/perfil/editar`. La integración, las
+El menú de la cuenta enlaza a `/perfil`, y desde allí se abre `/perfil/editar`. La integración, las
 pruebas y las dependencias pendientes del backend se describen en
 [PERFIL_USUARIO_FRONTEND.md](../docs/PERFIL_USUARIO_FRONTEND.md).
 

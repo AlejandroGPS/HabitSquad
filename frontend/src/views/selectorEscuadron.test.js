@@ -28,7 +28,7 @@ describe('selectorEscuadronScreen', () => {
     expect(nav.querySelector('a[aria-label="HabitSquad"]').getAttribute('href')).toBe('/')
     expect([...nav.querySelectorAll('a[data-zona]')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Mis escuadrones', '/escuadrones'],
-      ['Alertas', '/alertas'],
+      ['Explorar', '/escuadrones/buscar'],
     ])
     expect(nav.querySelector('[aria-current="page"]').textContent).toBe('Mis escuadrones')
     expect(nav.querySelector('a[href^="/#"]')).toBeNull()

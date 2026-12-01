@@ -130,7 +130,7 @@ export function buscarEscuadronesScreen({ onLogout, loadProfile, api = squadSear
   const backdrop = element('div', 'access-backdrop pointer-events-none fixed inset-0 -z-10')
   backdrop.setAttribute('aria-hidden', 'true')
   const page = element('div', 'relative isolate min-h-dvh overflow-x-clip font-rounded text-ink antialiased', backdrop,
-    landingNav({ cuenta: accountMenu({ onLogout, loadProfile }), zona: 'escuadrones' }),
+    landingNav({ cuenta: accountMenu({ onLogout, loadProfile }), zona: 'buscar' }),
     element('main', 'mx-auto w-full max-w-6xl px-4 pt-6 pb-12 sm:px-8 lg:pt-10',
       pillLink({ href: '/escuadrones', variant: 'secondary', className: 'mb-5 h-11 px-4 text-sm' }, icon('users'), 'Mis escuadrones'),
       title, element('p', 'mt-2 font-semibold text-ink-muted', 'Encuentra tu escuadrón y empieza a sumar días juntos.'),

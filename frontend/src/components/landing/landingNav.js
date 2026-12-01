@@ -59,7 +59,7 @@ function seguirSecciones(header, enlaces, secciones) {
 
 export const ZONAS = [
   { id: 'escuadrones', label: 'Mis escuadrones', href: '/escuadrones', icon: 'users' },
-  { id: 'alertas', label: 'Alertas', href: '/alertas', icon: 'bell' },
+  { id: 'buscar', label: 'Explorar', href: '/escuadrones/buscar', icon: 'search' },
 ]
 
 // El perfil no está aquí: ya se abre desde el menú de la cuenta, que lo marca cuando estás en él.

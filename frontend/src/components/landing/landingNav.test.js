@@ -11,8 +11,9 @@ describe('barra de arriba según la pantalla', () => {
 
     expect(enlaces(header).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Mis escuadrones', '/escuadrones'],
-      ['Alertas', '/alertas'],
+      ['Explorar', '/escuadrones/buscar'],
     ])
+    expect(header.querySelector('a[href="/alertas"]')).toBeNull()
     expect(header.querySelector('a[href="/perfil"]')).toBeNull()
     expect(header.querySelector('a[href^="/#"], a[href^="#"]')).toBeNull()
     expect(enlaces(header).every((link) => link.dataset.link === '')).toBe(true)
@@ -20,7 +21,7 @@ describe('barra de arriba según la pantalla', () => {
 
   it.each([
     ['escuadrones', '/escuadrones', 'Mis escuadrones'],
-    ['alertas', '/alertas', 'Alertas'],
+    ['buscar', '/escuadrones/buscar', 'Explorar'],
   ])('en %s marca solo esa sección como la página actual', (zona, ruta, nombre) => {
     window.history.replaceState(null, '', ruta)
     const header = landingNav({ cuenta: null, zona })

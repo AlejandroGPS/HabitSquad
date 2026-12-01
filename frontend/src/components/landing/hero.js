@@ -5,7 +5,7 @@ import { mascota } from '../mascota.js'
 import { seccion } from './encabezado.js'
 import { INK_SUAVE } from './textos.js'
 
-export function heroSection() {
+export function heroSection({ conSesion = false } = {}) {
   const titulo = element(
     'h1',
     'relative mt-7 max-w-3xl text-[2.375rem] leading-[1.05] font-black tracking-tight text-balance lg:text-[4.25rem]',
@@ -42,8 +42,12 @@ export function heroSection() {
     element(
       'div',
       'relative mt-7 flex w-full max-w-sm flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center',
-      pillLink({ href: '/registro', className: 'sm:px-8' }, 'Crear cuenta'),
-      pillLink({ href: '/login', variant: 'secondary', className: 'sm:px-8' }, 'Ya tengo cuenta'),
+      ...(conSesion
+        ? [pillLink({ href: '/escuadrones', className: 'sm:px-8' }, 'Ir a mis escuadrones')]
+        : [
+            pillLink({ href: '/registro', className: 'sm:px-8' }, 'Crear cuenta'),
+            pillLink({ href: '/login', variant: 'secondary', className: 'sm:px-8' }, 'Ya tengo cuenta'),
+          ]),
     ),
   )
 }

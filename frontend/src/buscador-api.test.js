@@ -47,7 +47,7 @@ describe('buscador conectado a la API', () => {
     expect(rows()[0].textContent).toContain('5 plazas libres')
     expect(rows()[0].textContent).toContain('12 días')
     expect(page.querySelector('.squad-member-avatar, .squad-category')).toBeNull()
-    expect(page.querySelector('header a[data-zona="escuadrones"]').getAttribute('aria-current')).toBeTruthy()
+    expect(page.querySelector('header [aria-current]').textContent).toBe('Explorar')
     open()
     expect(modal().textContent).toContain('3/8')
     expect(modal().textContent).not.toContain('Quién está')
