@@ -3,16 +3,31 @@ import { pillLink } from '../components/buttons.js'
 import { button, element } from '../components/dom.js'
 import { icon } from '../components/icons.js'
 import { landingNav } from '../components/landing/landingNav.js'
-import { escuadronResultado, normalizeSearch } from '../components/buscador/escuadronResultado.js'
+import { escuadronCargando, escuadronResultado, normalizeSearch } from '../components/buscador/escuadronResultado.js'
 import { unirseDialog } from '../components/buscador/unirseDialog.js'
 import { squadSearchApi, squadSearchError } from '../buscador-api.js'
 import { rememberSquad } from '../session.js'
+
+const libres = (squad) => squad.capacidad - squad.miembrosActuales
+const ORDENES = [
+  ['Racha', (a, b) => b.racha - a.racha],
+  ['Plazas', (a, b) => libres(b) - libres(a)],
+  // El id crece con cada escuadrón creado, así que el mayor es el más nuevo.
+  ['Nuevos', (a, b) => b.id - a.id],
+]
+const FILTROS = [
+  ['Con plazas', 'userPlus', (squad) => libres(squad) > 0],
+  ['Racha activa', 'flame', (squad) => squad.racha > 0],
+]
+const animar = () => window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
 
 export function buscarEscuadronesScreen({ onLogout, loadProfile, api = squadSearchApi } = {}) {
   let squads = []
   let loading = false
   let requestVersion = 0
   let searchTimer
+  let orden = 0
+  const activos = new Set()
   const title = element('h1', 'text-[2rem] leading-tight font-black tracking-tight lg:text-[2.5rem]', 'Buscar escuadrones')
   const search = element('input', 'min-w-0 flex-1 bg-transparent py-3 font-semibold outline-none')
   search.type = 'search'
@@ -22,52 +37,53 @@ export function buscarEscuadronesScreen({ onLogout, loadProfile, api = squadSear
   const label = element('label', 'sr-only', 'Buscar escuadrones por nombre')
   label.htmlFor = search.id
   const count = element('span', 'squad-search-count')
-  const searchBox = element('div', 'squad-search', icon('search'), label, search, count)
-  const resultLabel = element('h2', 'font-extrabold')
-  const sort = element('select', 'squad-sort')
+  const borrar = button('squad-search-clear', () => { search.value = ''; void load(); search.focus() }, icon('close', 'h-4 w-4'))
+  borrar.setAttribute('aria-label', 'Borrar búsqueda')
+  borrar.hidden = true
+  const searchBox = element('div', 'squad-search glass', icon('search'), label, search, borrar, count)
+  const pastilla = element('span', 'cambio-pastilla absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-[0_6px_16px_-8px_rgb(91_44_240/0.8)]')
+  pastilla.setAttribute('aria-hidden', 'true')
+  const sortButtons = ORDENES.map(([text], index) => button(
+    'relative min-h-10 rounded-full px-4 text-[0.875rem] font-extrabold text-[#3a3a3c] aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-safe:transition-colors motion-safe:duration-300',
+    () => { orden = index; render() }, text))
+  const sort = element('div', 'glass relative grid w-full grid-cols-3 rounded-full p-1 sm:w-auto', pastilla, ...sortButtons)
+  sort.setAttribute('role', 'group')
   sort.setAttribute('aria-label', 'Ordenar escuadrones')
-  for (const [value, text] of [['recommended', 'Recomendados'], ['streak', 'Racha más larga'], ['places', 'Más plazas libres'], ['name', 'Nombre: A–Z']]) {
-    const option = element('option', '', text); option.value = value; sort.append(option)
-  }
-  const list = element('ul', 'space-y-3')
+  const filterButtons = FILTROS.map(([text, nombreIcono], index) => button('squad-filter', () => {
+    if (!activos.delete(index)) activos.add(index)
+    render()
+  }, icon(nombreIcono, 'h-4 w-4 shrink-0'), text))
+  const filtros = element('div', 'flex flex-wrap gap-2', ...filterButtons)
+  filtros.setAttribute('role', 'group')
+  filtros.setAttribute('aria-label', 'Filtrar escuadrones')
+  const list = element('ul', 'grid gap-3 md:grid-cols-2 lg:grid-cols-3')
   list.setAttribute('aria-label', 'Escuadrones públicos')
-  const status = element('p', 'mt-4 font-semibold text-ink-muted')
+  const status = element('p', 'sr-only')
   status.setAttribute('role', 'status')
   const error = element('p', 'squad-error')
   error.setAttribute('role', 'alert')
   const retry = button('squad-cancel', load, 'Reintentar')
   retry.hidden = true
-  const empty = element('div', 'squad-empty', icon('search', 'mx-auto h-9 w-9 text-accent'),
-    element('h3', 'mt-3 text-xl font-black', 'No encontramos tu escuadrón'),
-    element('p', 'mt-2 font-semibold text-ink-muted', 'Prueba otro nombre.'),
-    button('squad-action mt-4', () => { search.value = ''; void load(); search.focus() }, 'Limpiar búsqueda'))
-  empty.hidden = true
-  const results = element('section', 'min-w-0', element('div', 'mb-3 flex flex-wrap items-center justify-between gap-2', resultLabel, sort), error, retry, list, empty, status)
-  results.setAttribute('aria-label', 'Resultados de búsqueda')
-  const codeInput = element('input', 'squad-code-input')
-  codeInput.id = 'search-invitation-code'
-  codeInput.name = 'codigo'
-  codeInput.maxLength = 6
-  codeInput.required = true
-  codeInput.pattern = '[A-Za-z0-9]{6}'
-  codeInput.autocomplete = 'off'
-  codeInput.placeholder = 'K7P2QX'
-  codeInput.setAttribute('autocapitalize', 'characters')
-  const codeLabel = element('label', 'sr-only', 'Código de invitación de 6 caracteres')
-  codeLabel.htmlFor = codeInput.id
-  // La unión con código conserva su pantalla y su validación existentes.
-  const codeContinue = pillLink({ href: '/escuadrones/unirse', variant: 'onColor', className: 'mt-3 w-full' }, 'Continuar con código')
-  codeInput.addEventListener('input', () => {
-    codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
-    codeContinue.href = `/escuadrones/unirse?codigo=${encodeURIComponent(codeInput.value)}`
+  const emptyTitle = element('h3', 'mt-3 text-xl font-black')
+  const emptyText = element('p', 'mt-2 font-semibold text-ink-muted')
+  const clear = button('squad-cancel', () => {
+    activos.clear()
+    if (search.value) { search.value = ''; void load() } else render()
+    search.focus()
   })
-  const aside = element('aside', 'squad-search-aside',
-    element('section', 'squad-code-card', element('span', 'squad-aside-icon', icon('join')),
-      element('h2', 'mt-4 text-xl font-black', '¿Tienes un código?'),
-      element('p', 'mt-2 font-semibold text-white/90', 'Si te han invitado, entra directamente.'), codeLabel, codeInput, codeContinue),
-    element('section', 'squad-create-card', element('h2', 'text-xl font-black', '¿No encuentras el tuyo?'),
-      element('p', 'mt-2 font-semibold text-ink-muted', 'Crea un escuadrón y empieza una racha con tu gente.'),
-      pillLink({ href: '/escuadrones/nuevo', variant: 'secondary', className: 'mt-4 w-full bg-accent-soft text-base' }, icon('plus'), 'Crear un escuadrón')))
+  const empty = element('div', 'squad-empty', icon('search', 'mx-auto h-9 w-9 text-accent'), emptyTitle, emptyText,
+    pillLink({ href: '/escuadrones/nuevo', className: 'mt-4 w-full sm:w-auto' }, icon('plus'), 'Crear un escuadrón'), clear)
+  empty.hidden = true
+  const createCard = element('section', 'squad-create-card mt-3 md:flex md:items-center md:justify-between md:gap-6',
+    element('div', '', element('h2', 'text-lg font-black', '¿No encuentras el tuyo?'),
+      element('p', 'mt-1 font-semibold text-ink-muted', 'Crea un escuadrón o entra con el código que te han pasado.')),
+    element('div', 'mt-4 flex shrink-0 flex-wrap gap-3 md:mt-0',
+      pillLink({ href: '/escuadrones/nuevo', variant: 'secondary' }, icon('plus'), 'Crear un escuadrón'),
+      pillLink({ href: '/escuadrones/unirse', variant: 'secondary' }, icon('join'), 'Tengo un código')))
+  const results = element('section', 'mt-6 min-w-0',
+    element('div', 'mb-3 flex flex-wrap items-center justify-between gap-3', filtros, sort),
+    error, retry, list, empty, createCard, status)
+  results.setAttribute('aria-label', 'Resultados de búsqueda')
 
   const modal = unirseDialog({ api, onUpdate(updated) {
     // El listado del backend excluye los escuadrones a los que ya perteneces.
@@ -80,19 +96,58 @@ export function buscarEscuadronesScreen({ onLogout, loadProfile, api = squadSear
     target.focus()
   }, onUnavailable: () => { void load() } })
 
-  function render() {
+  // Las tarjetas solo entran animadas tras cargar; al ordenar o al unirse no deben parpadear.
+  function render(entrar = false) {
     const query = normalizeSearch(search.value.trim())
-    const filtered = loading ? [] : squads.filter((squad) => squad.publico && normalizeSearch(squad.nombre).includes(query))
-    if (sort.value === 'streak') filtered.sort((a, b) => b.racha - a.racha)
-    if (sort.value === 'places') filtered.sort((a, b) => (b.capacidad - b.miembrosActuales) - (a.capacidad - a.miembrosActuales))
-    if (sort.value === 'name') filtered.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    const filtered = loading ? [] : squads.filter((squad) => squad.publico && normalizeSearch(squad.nombre).includes(query)
+      && [...activos].every((index) => FILTROS[index][2](squad)))
+    // Los completos van siempre al final, sea cual sea el orden.
+    filtered.sort((a, b) => (libres(a) <= 0) - (libres(b) <= 0) || ORDENES[orden][1](a, b))
+    sort.style.setProperty('--opcion', String(orden))
+    sortButtons.forEach((node, index) => node.setAttribute('aria-pressed', String(index === orden)))
+    filterButtons.forEach((node, index) => node.setAttribute('aria-pressed', String(activos.has(index))))
+    borrar.hidden = !search.value
+    const contadorAntes = count.textContent
     count.textContent = loading ? 'Buscando…' : `${filtered.length} ${filtered.length === 1 ? 'resultado' : 'resultados'}`
-    resultLabel.textContent = loading ? 'Buscando escuadrones…' : `${filtered.length} ${filtered.length === 1 ? 'escuadrón público' : 'escuadrones públicos'}`
+    if (!loading && count.textContent !== contadorAntes && animar()) {
+      count.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' })
+    }
     status.textContent = loading ? 'Cargando escuadrones…' : count.textContent
-    status.classList.toggle('sr-only', !loading)
-    list.replaceChildren(...filtered.map((squad) => escuadronResultado(squad, search.value,
-      (value) => modal.open(value, document.activeElement))))
+    const antes = new Map([...list.children].map((node) => [node.dataset.squadId, node.getBoundingClientRect()]))
+    list.replaceChildren(...(loading ? Array.from({ length: 3 }, escuadronCargando) : filtered.map((squad, index) => {
+      const row = escuadronResultado(squad, search.value, (value) => modal.open(value, document.activeElement))
+      row.dataset.squadId = squad.id
+      if (entrar) {
+        row.classList.add('entrada')
+        row.style.setProperty('--orden', String(Math.min(index, 6)))
+      }
+      return row
+    })))
+    // Al ordenar o filtrar, cada tarjeta se desliza desde su sitio anterior y las nuevas aparecen.
+    if (!loading && !entrar && animar()) {
+      for (const row of list.children) {
+        const previa = antes.get(row.dataset.squadId)
+        const actual = row.getBoundingClientRect()
+        row.animate(previa
+          ? [{ transform: `translate(${previa.left - actual.left}px, ${previa.top - actual.top}px)` }, { transform: 'none' }]
+          : [{ opacity: 0, transform: 'scale(0.95)' }, { opacity: 1, transform: 'none' }],
+        { duration: 400, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' })
+      }
+    }
     empty.hidden = loading || filtered.length > 0 || Boolean(error.textContent)
+    clear.hidden = !query && !activos.size
+    clear.textContent = query || !activos.size ? 'Limpiar búsqueda' : 'Quitar filtros'
+    // Sin resultados no hay nada que ordenar, y el estado vacío ya ofrece crear un escuadrón.
+    // Mientras carga se mantienen como estaban para que no parpadeen al escribir.
+    if (!loading) {
+      sort.hidden = !empty.hidden
+      createCard.hidden = !empty.hidden
+      filtros.hidden = !squads.length
+    }
+    emptyTitle.textContent = query ? 'No encontramos tu escuadrón'
+      : activos.size ? 'Ningún escuadrón cumple los filtros' : 'No hay escuadrones públicos a los que unirte'
+    emptyText.textContent = query ? 'Prueba otro nombre o crea el tuyo.'
+      : activos.size ? 'Quita algún filtro o crea el tuyo.' : 'Crea uno y comparte el código con tu gente.'
   }
   async function load() {
     clearTimeout(searchTimer)
@@ -112,7 +167,7 @@ export function buscarEscuadronesScreen({ onLogout, loadProfile, api = squadSear
         retry.hidden = false
       }
     } finally {
-      if (version === requestVersion) { loading = false; results.setAttribute('aria-busy', 'false'); render() }
+      if (version === requestVersion) { loading = false; results.setAttribute('aria-busy', 'false'); render(true) }
     }
   }
   search.addEventListener('input', () => {
@@ -126,15 +181,13 @@ export function buscarEscuadronesScreen({ onLogout, loadProfile, api = squadSear
     render()
     searchTimer = setTimeout(() => { if (search.isConnected) void load() }, 250)
   })
-  sort.addEventListener('change', render)
   const backdrop = element('div', 'access-backdrop pointer-events-none fixed inset-0 -z-10')
   backdrop.setAttribute('aria-hidden', 'true')
   const page = element('div', 'relative isolate min-h-dvh overflow-x-clip font-rounded text-ink antialiased', backdrop,
     landingNav({ cuenta: accountMenu({ onLogout, loadProfile }), zona: 'escuadrones' }),
     element('main', 'mx-auto w-full max-w-6xl px-4 pt-6 pb-12 sm:px-8 lg:pt-10',
-      pillLink({ href: '/escuadrones', variant: 'secondary', className: 'mb-5 h-11 px-4 text-sm' }, icon('users'), 'Mis escuadrones'),
       title, element('p', 'mt-2 font-semibold text-ink-muted', 'Encuentra tu escuadrón y empieza a sumar días juntos.'),
-      searchBox, element('div', 'squad-search-grid', results, aside)), modal.node)
+      searchBox, results), modal.node)
   void load()
   return page
 }

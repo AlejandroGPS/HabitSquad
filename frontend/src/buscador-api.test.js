@@ -4,11 +4,18 @@ import { rememberedSquad, saveSession } from './session.js'
 import { buscarEscuadronesScreen } from './views/buscarEscuadrones.js'
 
 const squad = { id: 7, nombre: 'Club de Lectura', es_publico: true, limite_miembros: 8, miembros_actuales: 3, racha: 12 }
+const zancadas = { id: 21, nombre: 'Zancadas', es_publico: true, limite_miembros: 5, miembros_actuales: 4, racha: 3 }
+const abaco = { id: 22, nombre: 'Ábaco nocturno', es_publico: true, limite_miembros: 10, miembros_actuales: 2, racha: 45 }
+const lectores = { id: 23, nombre: 'Lectores', es_publico: true, limite_miembros: 4, miembros_actuales: 4, racha: 120 }
+const novatos = { id: 30, nombre: 'Novatos', es_publico: true, limite_miembros: 6, miembros_actuales: 1, racha: 0 }
 const response = (status, data) => ({ ok: status >= 200 && status < 300, status, json: async () => data })
 const joined = { id: 7, nombre: squad.nombre, es_publico: true, limite_miembros: 8, miembros: [{}, {}, {}, {}] }
 let fetchMock
 let page
-const rows = () => [...page.querySelectorAll('ul[aria-label="Escuadrones públicos"] > li')]
+const rows = () => [...page.querySelectorAll('ul[aria-label="Escuadrones públicos"] > li:not([aria-hidden])')]
+const names = () => rows().map((row) => row.querySelector('h3').textContent)
+const order = (label) => button(label, page.querySelector('[aria-label="Ordenar escuadrones"]'))
+const filter = (label) => button(label, page.querySelector('[aria-label="Filtrar escuadrones"]'))
 const modal = () => page.querySelector('dialog')
 const button = (name, root = page) => [...root.querySelectorAll('button')].find((node) => node.textContent === name)
 const flush = async () => { await vi.waitFor(() => expect(page.querySelector('[aria-label="Resultados de búsqueda"]').getAttribute('aria-busy')).toBe('false')) }
@@ -51,6 +58,98 @@ describe('buscador conectado a la API', () => {
     open()
     expect(modal().textContent).toContain('3/8')
     expect(modal().textContent).not.toContain('Quién está')
+  })
+
+  it('ordena por racha al entrar, reordena por plazas y por nuevos, y deja los completos al final', async () => {
+    fetchMock.mockResolvedValue(response(200, [zancadas, abaco, lectores, novatos]))
+    await mount()
+    expect(names()).toEqual(['Ábaco nocturno', 'Zancadas', 'Novatos', 'Lectores'])
+    expect(order('Racha').getAttribute('aria-pressed')).toBe('true')
+    order('Plazas').click()
+    expect(names()).toEqual(['Ábaco nocturno', 'Novatos', 'Zancadas', 'Lectores'])
+    expect(order('Plazas').getAttribute('aria-pressed')).toBe('true')
+    expect(order('Racha').getAttribute('aria-pressed')).toBe('false')
+    order('Nuevos').click()
+    expect(names()).toEqual(['Novatos', 'Ábaco nocturno', 'Zancadas', 'Lectores'])
+    const full = rows().at(-1).querySelector('button')
+    expect(full.textContent).toBe('Completo')
+    expect(full.disabled).toBe(true)
+  })
+
+  it('mantiene el orden por plazas al buscar', async () => {
+    fetchMock.mockResolvedValueOnce(response(200, [zancadas, abaco, lectores]))
+      .mockResolvedValueOnce(response(200, [lectores, abaco]))
+    await mount()
+    order('Plazas').click()
+    type('o')
+    await flush()
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/escuadrones/publicos/?q=o')
+    expect(order('Plazas').getAttribute('aria-pressed')).toBe('true')
+    expect(names()).toEqual(['Ábaco nocturno', 'Lectores'])
+  })
+
+  it('filtra por plazas libres y por racha activa', async () => {
+    fetchMock.mockResolvedValue(response(200, [zancadas, abaco, lectores, novatos]))
+    await mount()
+    filter('Con plazas').click()
+    expect(names()).toEqual(['Ábaco nocturno', 'Zancadas', 'Novatos'])
+    expect(filter('Con plazas').getAttribute('aria-pressed')).toBe('true')
+    filter('Racha activa').click()
+    expect(names()).toEqual(['Ábaco nocturno', 'Zancadas'])
+    filter('Con plazas').click()
+    expect(names()).toEqual(['Ábaco nocturno', 'Zancadas', 'Lectores'])
+    expect(filter('Con plazas').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('sin resultados por los filtros lo explica y permite quitarlos', async () => {
+    fetchMock.mockResolvedValue(response(200, [lectores]))
+    await mount()
+    filter('Con plazas').click()
+    expect(rows()).toHaveLength(0)
+    expect(page.querySelector('.squad-empty h3').textContent).toBe('Ningún escuadrón cumple los filtros')
+    expect(filter('Con plazas').hidden).toBe(false)
+    button('Quitar filtros').click()
+    expect(names()).toEqual(['Lectores'])
+    expect(filter('Con plazas').getAttribute('aria-pressed')).toBe('false')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('el botón de borrar vacía la búsqueda y vuelve a cargar todos', async () => {
+    fetchMock.mockResolvedValue(response(200, [zancadas]))
+    await mount()
+    const borrar = page.querySelector('[aria-label="Borrar búsqueda"]')
+    expect(borrar.hidden).toBe(true)
+    type('zan')
+    expect(borrar.hidden).toBe(false)
+    await flush()
+    borrar.click()
+    expect(page.querySelector('input[type="search"]').value).toBe('')
+    expect(borrar.hidden).toBe(true)
+    await flush()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/escuadrones/publicos/')
+  })
+
+  it('sin escuadrones a los que unirse ofrece crear uno y no ofrece limpiar la búsqueda', async () => {
+    fetchMock.mockResolvedValue(response(200, []))
+    await mount()
+    const empty = page.querySelector('.squad-empty')
+    expect(empty.hidden).toBe(false)
+    expect(empty.querySelector('h3').textContent).toBe('No hay escuadrones públicos a los que unirte')
+    expect(empty.querySelector('a[href="/escuadrones/nuevo"]')).not.toBeNull()
+    expect(button('Limpiar búsqueda').hidden).toBe(true)
+    expect(page.querySelector('[aria-label="Ordenar escuadrones"]').hidden).toBe(true)
+  })
+
+  it('mantiene ocultos el orden y la tarjeta de crear mientras carga otra búsqueda sin resultados', async () => {
+    fetchMock.mockResolvedValue(response(200, []))
+    await mount()
+    type('zzz')
+    await flush()
+    type('zzzz')
+    expect(page.querySelector('[aria-label="Resultados de búsqueda"]').getAttribute('aria-busy')).toBe('true')
+    expect(page.querySelector('[aria-label="Ordenar escuadrones"]').hidden).toBe(true)
+    expect(page.querySelector('.squad-create-card').hidden).toBe(true)
+    await flush()
   })
 
   it('envía la búsqueda al backend tras la pausa entre teclas y codifica el texto', async () => {

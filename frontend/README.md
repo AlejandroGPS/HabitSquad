@@ -241,8 +241,9 @@ pruebas y las dependencias pendientes del backend se describen en
 
 `/escuadrones/buscar` se abre desde «Mis escuadrones» y requiere sesión, como
 el resto de pantallas de escuadrones. Permite buscar por nombre sin distinguir
-mayúsculas y ordenar los resultados por racha, plazas libres o nombre.
-Los escuadrones completos no permiten unirse. El backend solo devuelve grupos
+mayúsculas, ordenar los resultados por racha, plazas libres o los más nuevos y
+filtrar los que tienen plazas o racha activa. Los escuadrones completos van
+siempre al final y no permiten unirse. El backend solo devuelve grupos
 públicos a los que el usuario todavía no pertenece.
 
 El listado y la ficha muestran la racha, la ocupación respecto a la capacidad

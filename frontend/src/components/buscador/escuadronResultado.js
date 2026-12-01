@@ -1,6 +1,7 @@
 import { iniciales } from '../avatar.js'
 import { button, element } from '../dom.js'
 import { icon } from '../icons.js'
+import { hueco } from '../panel/panelCargando.js'
 
 export const normalizeSearch = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
 
@@ -28,7 +29,7 @@ export function squadBadge(squad) {
 
 export function escuadronResultado(squad, query, onJoin) {
   const free = Math.max(0, squad.capacidad - squad.miembrosActuales)
-  const action = button('squad-action', () => onJoin(squad), icon(squad.unido ? 'check' : 'userPlus'),
+  const action = button('squad-action', () => onJoin(squad), icon(squad.unido ? 'check' : free ? 'userPlus' : 'lock'),
     squad.unido ? (squad.habitoPropio ? 'Ya eres miembro' : 'Elegir hábito') : free ? 'Unirme' : 'Completo')
   action.disabled = (!free && !squad.unido) || Boolean(squad.habitoPropio)
   action.dataset.squadAction = squad.id
@@ -41,4 +42,13 @@ export function escuadronResultado(squad, query, onJoin) {
       element('span', 'squad-streak', icon('flame', 'h-4 w-4 shrink-0'), `${squad.racha} ${squad.racha === 1 ? 'día' : 'días'}`),
       element('span', 'squad-capacity', `${squad.miembrosActuales}/${squad.capacidad} miembros`), places),
     action)
+}
+
+export function escuadronCargando() {
+  const node = element('li', 'squad-result',
+    element('div', 'squad-result-main', hueco('h-12 w-12', 'rounded-2xl'), hueco('h-4 w-40 max-w-full')),
+    element('div', 'squad-result-meta', hueco('h-7 w-16'), hueco('h-7 w-24'), hueco('h-7 w-28')),
+    hueco('h-11 w-full'))
+  node.setAttribute('aria-hidden', 'true')
+  return node
 }

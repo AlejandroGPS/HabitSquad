@@ -1,7 +1,7 @@
 import { cardClass } from '../card.js'
 import { element } from '../dom.js'
 
-function hueco(className, forma = 'rounded-full') {
+export function hueco(className, forma = 'rounded-full') {
   return element('span', `hueco block ${forma} ${className}`)
 }
 

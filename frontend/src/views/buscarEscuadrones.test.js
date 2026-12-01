@@ -5,7 +5,7 @@ import { buscarEscuadronesScreen } from './buscarEscuadrones.js'
 
 let view
 let api
-const rows = () => [...view.querySelectorAll('ul[aria-label="Escuadrones públicos"] > li')]
+const rows = () => [...view.querySelectorAll('ul[aria-label="Escuadrones públicos"] > li:not([aria-hidden])')]
 const findButton = (label, root = view) => [...root.querySelectorAll('button')].find((node) => node.textContent === label)
 const dialog = () => view.querySelector('dialog')
 async function search(text) {
@@ -56,17 +56,6 @@ describe('buscador de escuadrones', () => {
     expect(view.querySelector('.squad-empty').hidden).toBe(false)
     findButton('Limpiar búsqueda').click()
     await vi.waitFor(() => expect(rows()).toHaveLength(12))
-  })
-
-  it('ordena los resultados por racha y mantiene la búsqueda por nombre', async () => {
-    await mount()
-    const sort = view.querySelector('select')
-    sort.value = 'streak'; sort.dispatchEvent(new Event('change'))
-    expect(rows()[0].querySelector('h3').textContent).toBe('Sin azúcar')
-    expect(rows()).toHaveLength(12)
-    await search('lect')
-    expect(rows()[0].querySelector('h3').textContent).toBe('Lectores nocturnos')
-    expect(rows()).toHaveLength(2)
   })
 
   it('no permite abrir un escuadrón completo y cancelar mantiene búsqueda y foco', async () => {
@@ -151,12 +140,5 @@ describe('buscador de escuadrones', () => {
     expect(dialog().querySelector('input').value).toBe('Leer')
     submit()
     await vi.waitFor(() => expect(dialog().textContent).toContain('¡Todo listo!'))
-  })
-
-  it('pasa el código normalizado a la pantalla existente', async () => {
-    await mount()
-    const input = view.querySelector('input[name="codigo"]')
-    input.value = 'k7p2qx'; input.dispatchEvent(new Event('input'))
-    expect(view.querySelector('aside a[href^="/escuadrones/unirse"]').getAttribute('href')).toBe('/escuadrones/unirse?codigo=K7P2QX')
   })
 })
