@@ -52,6 +52,15 @@ describe('perfil conectado', () => {
     expect(root.textContent).toContain('ana@example.com')
     expect(root.querySelector('a[href="/perfil/editar"]')).not.toBeNull()
   })
+  it('resume los hábitos cumplidos hoy sin contar los escuadrones sin hábito', async () => {
+    api.listSquads.mockResolvedValue([{ id: 1, nombre: 'Lectores' }, { id: 2, nombre: 'Runners' }, { id: 3, nombre: 'Club' }])
+    const own = (habito, estado) => ({ miembros: [{ es_usuario: true, habito, prueba_hoy: estado ? { estado } : null }] })
+    const details = { 1: own({ opcion: 'leer' }, 'cumplido'), 2: own({ opcion: 'correr' }, 'pendiente'), 3: own(null, null) }
+    api.getSquad.mockImplementation(async (id) => ({ id, nombre: `Escuadrón ${id}`, ...details[id] }))
+    const root = perfilScreen({ api })
+    document.body.replaceChildren(root)
+    await vi.waitFor(() => expect(root.textContent).toContain('Hoy: 1 de 2 cumplidos'))
+  })
   it('permite reintentar tras un 501 sin mostrar formularios vacíos', async () => {
     api.getProfile.mockRejectedValueOnce(new ApiError(501))
     const root = editarPerfilScreen({ api })

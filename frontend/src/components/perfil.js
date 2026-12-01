@@ -3,6 +3,7 @@ import { iniciales } from './avatar.js'
 import { accountMenu } from './accountMenu.js'
 import { element } from './dom.js'
 import { landingNav } from './landing/landingNav.js'
+import { hueco } from './panel/panelCargando.js'
 
 export const PROFILE_BUTTON = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 font-extrabold text-white hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-50'
 export const PROFILE_SOFT_BUTTON = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-accent-soft px-5 py-2.5 font-extrabold text-accent hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50'
@@ -66,15 +67,20 @@ export function profileError(error) {
   return 'No se ha podido completar la operación. Comprueba la conexión e inténtalo de nuevo.'
 }
 
-export function loadProfileInto(shell, load, render) {
-  const status = element('p', 'font-bold text-ink-muted', 'Cargando tu perfil…')
+export function profileCardLoading(...children) {
+  return element('div', 'profile-card', hueco('h-4 w-28'), ...children)
+}
+
+export function loadProfileInto(shell, load, render, loading) {
+  const status = element('p', 'sr-only', 'Cargando tu perfil…')
   status.setAttribute('role', 'status')
+  loading.setAttribute('aria-hidden', 'true')
   const error = element('p', 'font-bold text-[#d70015] empty:hidden')
   error.setAttribute('role', 'alert')
   const retry = element('button', `${PROFILE_SOFT_BUTTON} mt-4`, 'Reintentar')
   retry.type = 'button'
   retry.hidden = true
-  const area = element('div', '', status, error, retry)
+  const area = element('div', '', status, loading, error, retry)
   shell.content.append(area)
   let pending = false
   async function run() {
@@ -82,14 +88,20 @@ export function loadProfileInto(shell, load, render) {
     pending = true
     area.setAttribute('aria-busy', 'true')
     retry.hidden = true
+    loading.hidden = false
     error.textContent = ''
     status.textContent = 'Cargando tu perfil…'
     try {
       const profile = await load()
       shell.updateAccount(profile)
       area.replaceChildren(render(profile))
+      area.querySelectorAll('.profile-card').forEach((card, orden) => {
+        card.classList.add('entrada')
+        card.style.setProperty('--orden', String(orden))
+      })
     } catch (cause) {
       status.textContent = ''
+      loading.hidden = true
       error.textContent = profileError(cause)
       retry.hidden = false
     } finally {

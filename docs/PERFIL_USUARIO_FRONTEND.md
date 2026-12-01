@@ -70,7 +70,12 @@ El contrato no proporciona:
 
 Los hábitos utilizan `GET /api/escuadrones/` y el detalle de cada escuadrón para
 mostrar el hábito propio y el estado de la prueba de hoy. Un fallo en esos datos
-no impide mostrar el perfil.
+no impide mostrar el perfil. Encima de la lista, «Hoy: N de M cumplidos» cuenta
+solo los escuadrones en los que el usuario tiene hábito.
+
+Mientras cargan, Perfil y Editar perfil muestran un esqueleto (huecos grises con
+la forma de las tarjetas). Después, las tarjetas entran una detrás de otra. Con
+«reducir movimiento» activado, nada se mueve.
 
 ## Validación
 

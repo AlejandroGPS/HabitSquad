@@ -3,7 +3,8 @@ import { button, element } from '../components/dom.js'
 import { clearFieldError, labeledField, passwordField, setFieldError } from '../components/forms.js'
 import { icon } from '../components/icons.js'
 import { selectorHora } from '../components/selectorHora.js'
-import { loadProfileInto, profileAvatar, profileCard, profileError, profileLink, profileShell, PROFILE_BUTTON, PROFILE_SOFT_BUTTON } from '../components/perfil.js'
+import { hueco } from '../components/panel/panelCargando.js'
+import { loadProfileInto, profileAvatar, profileCard, profileCardLoading, profileError, profileLink, profileShell, PROFILE_BUTTON, PROFILE_SOFT_BUTTON } from '../components/perfil.js'
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
@@ -14,9 +15,9 @@ function field(label, name, type = 'text', autocomplete = '') {
 function editableForm(fields, label, action, validate = () => ({})) {
   const form = element('form', 'mt-5 flex flex-col gap-4', ...Object.values(fields).map(({ wrapper }) => wrapper))
   form.noValidate = true
-  const status = element('p', 'text-sm font-bold text-[#248a3d] empty:hidden')
+  const status = element('p', 'entrada text-sm font-bold text-[#248a3d] [--orden:0] empty:hidden')
   status.setAttribute('role', 'status')
-  const alert = element('p', 'text-sm font-bold text-[#d70015] empty:hidden')
+  const alert = element('p', 'entrada text-sm font-bold text-[#d70015] [--orden:0] empty:hidden')
   alert.setAttribute('role', 'alert')
   const submit = element('button', `${PROFILE_BUTTON} self-end`, label)
   submit.type = 'submit'
@@ -68,9 +69,9 @@ function photoEditor(profile, api, onSaved) {
   let selected = null
   let previewUrl = null
   const portrait = element('div', '', profileAvatar(profile))
-  const status = element('p', 'text-sm font-bold empty:hidden')
+  const status = element('p', 'entrada text-sm font-bold [--orden:0] empty:hidden')
   status.setAttribute('role', 'status')
-  const alert = element('p', 'text-sm font-bold text-[#d70015] empty:hidden')
+  const alert = element('p', 'entrada text-sm font-bold text-[#d70015] [--orden:0] empty:hidden')
   alert.setAttribute('role', 'alert')
   const save = button(`${PROFILE_BUTTON} self-start`, async () => {
     if (!selected || save.disabled) return
@@ -151,6 +152,21 @@ function photoEditor(profile, api, onSaved) {
     element('p', 'text-sm font-semibold text-ink-muted', 'JPEG, PNG o WebP. Máximo 5 MB.'), status, alert,
     element('div', 'flex flex-wrap gap-2', save, discard))
   return result
+}
+
+function editarCargando() {
+  const input = () => [hueco('mt-5 h-3.5 w-28'), hueco('mt-2 h-12 w-full', 'rounded-2xl')]
+  const save = () => hueco('mt-4 ml-auto h-11 w-40')
+  return element('div', 'grid items-start gap-4 lg:grid-cols-2',
+    element('div', 'flex min-w-0 flex-col gap-4',
+      profileCardLoading(hueco('mt-3 h-3.5 w-56 max-w-full'),
+        element('div', 'mt-5 flex items-center gap-5', hueco('h-24 w-24 shrink-0'), element('div', 'flex flex-col gap-2', hueco('h-11 w-36'), hueco('h-11 w-48'))),
+        hueco('mt-5 h-11 w-32'), input(), save()),
+      profileCardLoading(hueco('mt-3 h-3.5 w-64 max-w-full'), hueco('mt-5 h-16 w-full', 'rounded-2xl'), hueco('mt-3 h-11 w-full', 'rounded-xl'), save())),
+    element('div', 'flex min-w-0 flex-col gap-4',
+      profileCardLoading(hueco('mt-3 h-3.5 w-52 max-w-full'), input(), save()),
+      profileCardLoading(hueco('mt-3 h-3.5 w-64 max-w-full'), input(), input(), input(), save())),
+  )
 }
 
 export function editarPerfilScreen({ onLogout, api = { getProfile, updateProfile, uploadProfilePhoto, requestProfileEmail, changeProfilePassword } } = {}) {
@@ -236,7 +252,7 @@ export function editarPerfilScreen({ onLogout, api = { getProfile, updateProfile
         finally { control.disabled = false }
       }, 'Reenviar enlace'), resendStatus)
     }
-    const resendStatus = element('p', 'mt-2 text-sm font-bold empty:hidden')
+    const resendStatus = element('p', 'entrada mt-2 text-sm font-bold [--orden:0] empty:hidden')
     resendStatus.setAttribute('role', 'status')
     showPending()
     const mailCard = profileCard('Correo', `Ahora entras con ${profile.email}.`,
@@ -275,9 +291,13 @@ export function editarPerfilScreen({ onLogout, api = { getProfile, updateProfile
     // El fragmento puede apuntar a una sección que aún no existía durante la carga.
     requestAnimationFrame(() => {
       const target = [identity, reminder, mailCard, passwords].find((card) => `#${card.id}` === window.location.hash)
-      if (target?.isConnected) target.scrollIntoView?.({ block: 'start' })
+      if (!target?.isConnected) return
+      target.scrollIntoView?.({ block: 'start' })
+      if (window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+        target.animate([{ outline: '4px solid rgb(91 50 234 / 0.45)' }, { outline: '4px solid rgb(91 50 234 / 0)' }], { duration: 1400, delay: 400, easing: 'ease-out' })
+      }
     })
     return grid
-  })
+  }, editarCargando())
   return shell.root
 }
